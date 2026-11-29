@@ -114,6 +114,10 @@ model Account {
   openingBalanceCents Int          @default(0)
   currency            String       @default("AUD")
   colour              String?
+  // The account's own reference (last 4–5 digits of the account number), used
+  // to match the counterparty named in an imported transfer's narrative against
+  // this account. Entered once, never displayed (D33).
+  bankRef             String?
   archivedAt          DateTime?    @db.Timestamptz(3)
   sortOrder           Int          @default(0)
   createdAt           DateTime     @default(now()) @db.Timestamptz(3)
@@ -156,8 +160,10 @@ model Transaction {
   household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
   accountId   String
   account     Account   @relation(fields: [accountId], references: [id], onDelete: Restrict)
-  categoryId  String
-  category    Category  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  // Nullable (D32): a transfer leg is neither income nor expense, so it carries
+  // no category. Every non-transfer row still requires one.
+  categoryId  String?
+  category    Category? @relation(fields: [categoryId], references: [id], onDelete: Restrict)
 
   // Signed integer cents (D4). Negative is money out. A transfer is two rows
   // joined by transferGroupId and excluded from income/expense totals.
@@ -181,9 +187,11 @@ model Transaction {
   billId String?
   bill   Bill?   @relation(fields: [billId], references: [id], onDelete: SetNull)
 
-  // A repeated CSV import must be a no-op, not a duplicate. Nullable because
-  // manual rows have no source row; Postgres allows many NULLs in a unique
-  // index, so only imported rows participate.
+  // Idempotency (D31). The fingerprint is sha256(accountId|date|amount|normalised
+  // description). It is NOT unique: a legitimate second identical purchase must
+  // survive, so the import dedupes by multiset difference (insert only the
+  // excess over what already exists) rather than by a uniqueness rule. Nullable
+  // because manual rows have no source row.
   fingerprint String?
 
   // Soft delete (D27). Deleting a row sets this instead of removing it, so the
@@ -197,7 +205,7 @@ model Transaction {
   createdAt   DateTime @default(now()) @db.Timestamptz(3)
   updatedAt   DateTime @updatedAt @db.Timestamptz(3)
 
-  @@unique([householdId, fingerprint])
+  @@index([householdId, fingerprint])
   @@index([householdId, occurredOn])
   @@index([householdId, status])
   @@index([accountId])

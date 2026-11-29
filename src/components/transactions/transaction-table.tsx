@@ -176,8 +176,9 @@ export function TransactionTable({ rows, accounts, categories }: Props) {
                   ) : null}
                 </div>
                 <p className="mt-0.5 text-xs text-ink-muted">
-                  {row.merchant ? `${row.merchant} · ` : ""}
-                  {row.categoryName} · {row.accountName}
+                  {[row.merchant, row.categoryName, row.accountName]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </p>
                 {/* On a phone the action column is off the right edge, so the
                     same controls sit under the description instead. The
@@ -195,7 +196,7 @@ export function TransactionTable({ rows, accounts, categories }: Props) {
                 </div>
               </td>
               <td className="hidden px-4 py-3 align-top text-ink-muted md:table-cell">
-                {row.categoryName}
+                {row.categoryName ?? "—"}
               </td>
               <td
                 className={`whitespace-nowrap px-4 py-3 text-right align-top tabular-nums ${

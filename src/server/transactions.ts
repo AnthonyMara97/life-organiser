@@ -43,8 +43,8 @@ export type TransactionListRow = {
   status: "needs_review" | "confirmed";
   accountId: string;
   accountName: string;
-  categoryId: string;
-  categoryName: string;
+  categoryId: string | null;
+  categoryName: string | null;
 };
 
 export type TransactionListResult = {
@@ -134,7 +134,7 @@ export async function listTransactionsForMonth(
       accountId: row.accountId,
       accountName: row.account.name,
       categoryId: row.categoryId,
-      categoryName: row.category.name,
+      categoryName: row.category?.name ?? null,
     })),
     totalCount,
     totalCents: aggregate._sum.amountCents ?? 0,
