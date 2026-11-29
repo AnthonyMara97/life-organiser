@@ -15,9 +15,10 @@ export type NavItem = {
 
 export const navItems: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", tab: true },
-  { label: "Accounts" },
+  { label: "Accounts", href: "/accounts" },
   { label: "Transactions", href: "/transactions", tab: true },
   { label: "Categories", href: "/categories" },
+  { label: "Import", href: "/import" },
   { label: "Budgets", tab: true },
   { label: "Bills", tab: true },
   { label: "Reports" },
