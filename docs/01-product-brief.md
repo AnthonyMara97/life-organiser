@@ -58,19 +58,25 @@ How these are handled today, to be written down before build starts:
 | **Secondary device** | Desktop — planning, budgets, reports, bulk edits |
 | **Explicitly not for** | The public, friends, family, clients, tenants. There is no sign-up. |
 
-### Bank accounts (recorded 25 Nov 2026)
+### Bank accounts (recorded 25 Nov 2026; names updated 29 Nov 2026)
 
 Six accounts, all Westpac at the time of writing. Balances are derived, never
-stored (FIN-1).
+stored (FIN-1). The names below are temporary working labels; accounts will later
+be differentiated by the last 4–5 digits of the account number.
 
 | Account | Who | Type | Role |
 |---|---|---|---|
-| Personal | Anthony | `transaction` | His pay lands here; transfers out to the joint accounts; his own spending |
-| Personal | Cassidy | `transaction` | Her disposable income lands here; transfers out; her own spending |
-| Business | Cassidy | `transaction` | Her business income. Tax and GST are handled by her accounting software and never enter this account, so its inflows are household income (D30). Transfers to personal are internal |
-| Joint spendings | Joint | `transaction` | Bills and the mortgage are paid from here. No “who paid” split — the budget is household-only |
-| Groceries | Joint | `transaction` | Grocery fund; purchases are the expense. The account balance and the monthly groceries budget are separate numbers |
-| Rainy day fund | Joint | `savings` | The D26 household savings target; a draw is a transfer back, or a direct expense if paid from the fund |
+| `anth-personal` | Anthony | `transaction` | His pay lands here; transfers out to the joint accounts; his own spending |
+| `cas-tax-savings` | Cassidy | `transaction` | Her personal account; transfers out; her own spending |
+| `cas-business-spendings` | Cassidy | `transaction` | Her business account; her wage is paid in here. Tax and GST are handled by her accounting software and never enter this account, so its inflows are household income (D30). Transfers to personal are internal |
+| `joint-spendings` | Joint | `transaction` | Bills and the mortgage are paid from here. No “who paid” split — the budget is household-only |
+| `groceries` | Joint | `transaction` | Grocery fund; purchases are the expense. The account balance and the monthly groceries budget are separate numbers |
+| `long-term-savings` | Joint | `savings` | The rainy-day fund (D26 household savings target); a draw is a transfer back, or a direct expense if paid from the fund |
+
+Anthony also has a business account (`anth-business`) that transfers money into
+`anth-personal`. It is **out of scope for the app** (not tracked): its transfers
+arrive in `anth-personal` as one-sided transfers whose counterpart is outside the
+tracked set.
 
 The public GitHub repository exists for **employers**, not for users. It shows
 the code, the architecture, the decision-making and a seeded demo — never the

@@ -1,6 +1,6 @@
 # CSV import — findings from real exports
 
-> Status: **investigation, W9 not started** · 25 November 2026
+> Status: **CSV chosen; FIN-8 first slice built** · 29 November 2026
 >
 > Evidence from four one-month Westpac exports (personal, joint spendings,
 > groceries, rainy-day fund). The files live in `.imports/` (gitignored) and are
@@ -155,3 +155,25 @@ before writing any importer code:
 If OFX is available, it is a materially better source than CSV and the import
 design should target it, with CSV as the fallback. PDF is the weakest option and
 should only be considered if it is the only thing the bank provides.
+
+## 8. Outcome of the format comparison (29 Nov 2026)
+
+Seven accounts (the six plus Anthony's business) were exported as CSV, QIF and
+PDF and compared on the same one-month window. Result:
+
+| Format | Verdict |
+|---|---|
+| **CSV** | ✅ chosen. Two layouts (Westpac 8-column, Great Southern 5-column); machine-readable; no unique id |
+| **QIF** | Content-identical to CSV (same rows, descriptions, amounts, categories). Its `L` category field equals the CSV `Categories` column — no added transfer value. Rejected only because CSV is already the upload path (D10) |
+| **PDF** | Too brittle. Column interleaving shifts dates at page breaks, debit/credit sign is lost (both render as `$`), descriptions wrap and embed amounts, and the "personal" PDF was a mislabelled copy of the business one |
+
+None of the three provides a unique transaction id or an explicit transfer type,
+so transfer accuracy is bounded by the description text in every format. The
+decisions that follow — multiset-difference dedupe (D31), nullable `categoryId`
+for transfer legs (D32) and `Account.bankRef` (D33) — are recorded in
+`docs/03-architecture.md` §12.
+
+**Lesson carried into the build:** the matcher must read the counterparty
+reference in the description and *suggest*, never confirm. The 29 Nov test
+flagged 73 of 156 rows as transfer candidates, many of them external `Fast Pymt`
+wages and gifts — the keyword set still over-flags and needs tuning.

@@ -126,17 +126,13 @@ One screen that answers "where are we this month?".
 
 ### FIN-8 CSV import — P0
 
-> Status 25 Nov 2026: **not started (W9)**. Four one-month Westpac exports were
-> analysed (personal, joint spendings, groceries, rainy-day fund). They came in
-> **two different formats**, both with separate Debit/Credit columns, two date
-> formats, both row orders, and **no usable unique transaction id** (`Serial` is
-> empty). Transfer detection cannot be automatic: amount + date matching produced
-> false positives and only 1 of 10 joint transfers matched. The design, counts and
-> open questions are in `docs/reference/csv-import-findings.md`.
->
-> **Before building:** compare CSV with OFX/QIF/PDF. OFX would provide both a
-> unique id (`FITID`) and an explicit transfer type (`TRNTYPE=XFER`), which
-> removes two of the hardest problems. PDF is the weakest option.
+> Status 29 Nov 2026: **first slice built, not deployed**. The format is settled
+> on CSV (D10): a CSV/QIF/PDF comparison found CSV and QIF content-identical and
+> PDF too brittle, and none provides a unique id. Built: the CSV parser (both bank
+> formats), idempotent dedupe (D31), `bankRef` account setup (D33), and the
+> import/review flow with transfer suggestion. Remaining: one-sided transfers, the
+> balance check, the amount check and the two-tier ledger — see `docs/00-status.md`
+> and `docs/reference/csv-import-findings.md`.
 
 Upload a bank CSV from the device, turn rows into transactions, never import the
 same row twice.
