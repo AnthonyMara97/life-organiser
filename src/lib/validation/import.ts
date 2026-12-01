@@ -21,13 +21,15 @@ export type ImportEntry = z.infer<typeof importEntrySchema>;
 /**
  * One row's decision from the review screen.
  *
- * `action` is what the human said the row is: an ordinary income/expense, a
- * one-sided (external) transfer, or one leg of an internal transfer to a named
- * counterparty account. `counterpartyAccountId` is required for `internal`.
+ * `action` is what the human said the row is: an internal transfer to a named
+ * counterparty account, an incoming payment (external income), or an outgoing
+ * (external transfer/expense). `counterpartyAccountId` is required for
+ * `internal`. Rows classified `ordinary` are auto-confirmed and carry no
+ * decision.
  */
 export const reviewDecisionSchema = z.object({
   id: z.string().min(1, "Choose a transaction"),
-  action: z.enum(["not-transfer", "external", "internal"]),
+  action: z.enum(["internal", "incoming", "outgoing"]),
   counterpartyAccountId: z.string().min(1, "Choose the other account").optional(),
 });
 

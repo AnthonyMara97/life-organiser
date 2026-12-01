@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { auth } from "@/lib/auth";
+import { accountNumberHash } from "@/lib/account-ref";
 import { db } from "@/lib/db";
 import { accountInputSchema } from "@/lib/validation/accounts";
 
@@ -31,7 +32,8 @@ function fieldErrorsFrom(
  * Creates an account.
  *
  * The household comes from the session; the name and type come from the form.
- * `bankRef` is stored as-is (masked display is the render layer's job, D33).
+ * The account number is hashed (D33) before it is stored — the real number is
+ * never kept, and the hash is matched against imported narratives.
  */
 export async function createAccount(
   _previousState: AccountFormState,
@@ -70,7 +72,7 @@ export async function createAccount(
       householdId,
       name: parsed.data.name,
       type: parsed.data.type,
-      bankRef: parsed.data.bankRef,
+      bankRef: parsed.data.bankRef ? accountNumberHash(parsed.data.bankRef) : null,
     },
   });
 

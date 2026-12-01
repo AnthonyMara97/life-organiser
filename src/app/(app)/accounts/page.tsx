@@ -75,7 +75,7 @@ export default async function AccountsPage() {
                   </p>
                   <p className="mt-0.5 text-xs text-ink-muted">
                     {typeLabel[account.type]}
-                    {account.bankRef ? ` · ref ${account.bankRef}` : " · no bank reference"}
+                    {account.bankRef ? " · account number set" : " · no account number"}
                   </p>
                 </div>
               </li>

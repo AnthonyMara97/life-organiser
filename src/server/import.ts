@@ -1,15 +1,17 @@
 import { db } from "@/lib/db";
 import { addDays, isoDay } from "@/lib/dates";
 import {
-  detectTransferCandidate,
+  classifyImportedRow,
+  isTransferLike,
   type AccountRef,
-  type TransferCandidate,
+  type Classification,
+  type RowRef,
 } from "@/lib/transfer-detection";
 
 /**
  * The import pipeline, server side.
  *
- * Parsing (src/lib/csv-import.ts) and transfer suggestion
+ * Parsing (src/lib/csv-import.ts) and transfer classification
  * (src/lib/transfer-detection.ts) are pure and tested. What lives here is the
  * part that touches the database: multiset-difference dedupe, creating the
  * `needs_review` rows and their `ImportBatch`, and assembling the review view.
@@ -120,19 +122,19 @@ export type ReviewRow = {
   amountCents: number;
   accountId: string;
   accountName: string;
-  candidate: TransferCandidate | null;
+  classification: Classification;
 };
 
 /**
- * The rows of one import, with each transfer suggestion recomputed from the
- * stored description — the suggestion is never persisted, so a reload or a
- * later re-review derives it fresh.
+ * The rows of one import, each classified against the whole batch and the
+ * household's accounts. The classification is recomputed from the stored
+ * description — it is never persisted, so a reload derives it fresh.
  */
 export async function listImportReview(
   householdId: string,
   batchId: string,
 ): Promise<ReviewRow[]> {
-  const [rows, accounts] = await Promise.all([
+  const [rows, accounts, users] = await Promise.all([
     db.transaction.findMany({
       where: { householdId, importBatchId: batchId, deletedAt: null },
       orderBy: [{ occurredOn: "desc" }, { createdAt: "asc" }],
@@ -149,6 +151,10 @@ export async function listImportReview(
       where: { householdId },
       select: { id: true, name: true, bankRef: true },
     }),
+    db.user.findMany({
+      where: { householdId },
+      select: { name: true },
+    }),
   ]);
 
   const refs: AccountRef[] = accounts.map((account) => ({
@@ -157,22 +163,39 @@ export async function listImportReview(
     bankRef: account.bankRef,
   }));
 
-  return rows.map((row) => {
-    const others = refs.filter((ref) => ref.id !== row.accountId);
-    return {
-      id: row.id,
-      occurredOn: isoDay(row.occurredOn),
-      description: row.description,
-      amountCents: row.amountCents,
-      accountId: row.accountId,
-      accountName: row.account.name,
-      candidate: detectTransferCandidate(
-        row.description,
-        row.amountCents,
-        others,
-      ),
-    };
-  });
+  const batchRows: RowRef[] = rows.map((row) => ({
+    accountId: row.accountId,
+    description: row.description,
+    amountCents: row.amountCents,
+    occurredOn: isoDay(row.occurredOn),
+  }));
+
+  // Surnames of the household members, used only to raise the confidence of an
+  // amount-and-date match. Derived from the last word of each user's name.
+  const memberSurnames = users
+    .map((user) => (user.name ?? "").trim().split(/\s+/).pop() ?? "")
+    .map((surname) => surname.toLowerCase())
+    .filter((surname) => surname.length >= 3);
+
+  return rows.map((row) => ({
+    id: row.id,
+    occurredOn: isoDay(row.occurredOn),
+    description: row.description,
+    amountCents: row.amountCents,
+    accountId: row.accountId,
+    accountName: row.account.name,
+    classification: classifyImportedRow(
+      {
+        accountId: row.accountId,
+        description: row.description,
+        amountCents: row.amountCents,
+        occurredOn: isoDay(row.occurredOn),
+      },
+      refs,
+      batchRows,
+      memberSurnames,
+    ),
+  }));
 }
 
 /**
@@ -191,7 +214,7 @@ export async function findTransferCounterpart(
   },
   counterpartyAccountId: string,
 ): Promise<string | null> {
-  const counterpart = await db.transaction.findFirst({
+  const candidates = await db.transaction.findMany({
     where: {
       householdId,
       accountId: counterpartyAccountId,
@@ -205,9 +228,21 @@ export async function findTransferCounterpart(
       id: { not: row.id },
       ...(row.importBatchId ? { importBatchId: row.importBatchId } : {}),
     },
-    orderBy: { occurredOn: "asc" },
-    select: { id: true },
+    select: { id: true, description: true, occurredOn: true },
   });
+
+  const rowMs = new Date(`${row.occurredOn}T00:00:00.000Z`).getTime();
+
+  // A genuine transfer's counterpart is itself money moving, never a merchant
+  // purchase that happens to match on amount and date (Issue 2). When several
+  // legs qualify, the closest date wins — never an arbitrary "first" match.
+  const counterpart = candidates
+    .filter((candidate) => isTransferLike(candidate.description))
+    .sort((a, b) => {
+      const aMs = new Date(`${isoDay(a.occurredOn)}T00:00:00.000Z`).getTime();
+      const bMs = new Date(`${isoDay(b.occurredOn)}T00:00:00.000Z`).getTime();
+      return Math.abs(aMs - rowMs) - Math.abs(bMs - rowMs);
+    })[0];
 
   return counterpart?.id ?? null;
 }

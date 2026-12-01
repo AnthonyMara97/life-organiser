@@ -60,13 +60,13 @@ export function AccountForm() {
       </label>
 
       <label className="block text-xs font-medium text-ink-muted">
-        Bank reference (last 4–5 digits)
+        Account number (hashed, never stored)
         <input
           name="bankRef"
           maxLength={20}
           inputMode="numeric"
           autoComplete="off"
-          placeholder="29774"
+          placeholder="52229774"
           defaultValue={state.values?.bankRef ?? ""}
           aria-invalid={error("bankRef") ? true : undefined}
           className={fieldClass}

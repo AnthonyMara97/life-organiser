@@ -41,6 +41,9 @@ yarn-error.log*
 .imports/
 /imports/
 
+# local account-number file (real data, never commit)
+acc.txt
+
 # vercel
 .vercel
 

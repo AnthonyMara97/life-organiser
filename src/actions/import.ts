@@ -119,10 +119,12 @@ export async function importCsvRows(
  * Applies the review decisions for one import.
  *
  * Internal transfers are linked first: the row and its matched leg get a shared
- * `transferGroupId` and both become `confirmed` with no category (D32). Every
- * other row in the batch is then confirmed as an ordinary income/expense. The
- * counterpart leg must be in the same batch and still unlinked — a transfer is
- * never paired on amount and date alone.
+ * `transferGroupId` and both become `confirmed` with no category (D32). Rows the
+ * reviewer marked `incoming` or `outgoing` (one-sided) are confirmed as ordinary
+ * income/expense, and every row without a decision — the auto-confirmed
+ * `ordinary` rows — is confirmed too. The counterpart leg must be in the same
+ * batch and still unlinked — a transfer is never paired on amount and date
+ * alone.
  */
 export async function finishImportReview(
   batchId: string,
