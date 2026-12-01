@@ -196,6 +196,20 @@ comment aimed at a future reader of the file is enough.
 - [ ] Reviewed by Anthony before the commit
 - [ ] Committed with a message explaining why
 
+## SSH and pushing to GitHub
+
+The GitHub remote is SSH (`git@github.com:…`), and the key `~/.ssh/id_ed25519`
+is passphrase-protected. To push non-interactively:
+
+1. Start the agent on a fixed socket: `ssh-agent -a /tmp/ssh-agent.sock`
+2. Load the key (prompts once for the passphrase):
+   `SSH_AUTH_SOCK=/tmp/ssh-agent.sock ssh-add ~/.ssh/id_ed25519`
+   — or just run `bash ~/unlock-ssh.sh`, which does both.
+3. Push with the socket exported:
+   `SSH_AUTH_SOCK=/tmp/ssh-agent.sock git push origin main`
+
+The agent dies when WSL shuts down, so re-run after a reboot.
+
 ## Docs that must stay true
 
 | File | Update when |
