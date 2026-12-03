@@ -1,8 +1,9 @@
 # 07 — Session Handover
 
 **Last updated:** 3 December 2026, end of the Week 4 session.
-**Week 4 (the dashboard) is complete, committed and pushed (`7ad238a`).** The
-two-tier ledger is settled (D35). Still not deployed.
+**Week 4 (the dashboard) is complete, committed, pushed and deployed.** The
+two-tier ledger is settled (D35), and the `20261129042311` migration is applied
+to `production`.
 
 > Position lives in `docs/00-status.md`. Read that first.
 
@@ -12,14 +13,12 @@ two-tier ledger is settled (D35). Still not deployed.
 
 ### 0.1 The next blocking decision
 
-**Deployment.** Weeks 3 and 4 are on `main` but not in production — production is
-still the 25 Nov build and the `20261129042311` migration has not been applied to
-`production`. Options: (a) apply the migration and deploy now, or (b) hold until
-the balance/amount checks in the review land. Recommendation: deploy now — the
-transfer-detection and dashboard work is coherent and already on `main`, and
-deploying unblocks a real-device check of everything since Week 3; the
-balance/amount checks are additive and don't need to ride the same deploy. Cost
-to reverse: none — deploying again is routine.
+**The balance check in the import review.** FIN-8 still lacks a balance check and
+an amount check. The amount check is already deferred to the edit dialog; the
+balance check — reconcile the statement's closing balance against the account's
+running balance, per `docs/reference/csv-import-findings.md` §4 — is the next
+build item. Its exact behaviour (what is captured from the CSV, and when a
+mismatch is surfaced) is the likely next decision to put to Anthony.
 
 ### 0.2 What landed today (3 Dec)
 
@@ -47,10 +46,9 @@ to reverse: none — deploying again is routine.
 
 ### 0.4 What remains
 
-1. **Deploy** — apply `20261129042311` to `production` and verify.
-2. **Balance check + amount check** in the review — not built (the amount check is
+1. **Balance check + amount check** in the review — not built (the amount check is
    deferred to the edit dialog).
-3. **Bills (W8), income allocation (W10), hardening (W11).**
+2. **Bills (W8), income allocation (W10), hardening (W11).**
 
 ---
 
@@ -76,13 +74,12 @@ concept per session, review before commit, one logical change per commit.
 | Transactions net vs transfers | ⏳ deferred to Week 10 (cross-month orphan leg) |
 | Balance check | ❌ not built |
 | Amount check | ❌ deferred to the edit dialog |
-| Deployment | ⚠️ migration not applied to `production` |
+| Deployment | ✅ Week 3 + Week 4 deployed; migration `20261129042311` applied (3 Dec) |
 
 ## 3. Next actions, in order
 
-1. Decide deployment (now vs after the balance/amount checks) and deploy.
-2. Add the balance check and amount check to the review.
-3. Week 5 (budgets).
+1. Add the balance check and amount check to the review.
+2. Week 5 (budgets).
 
 ## 4. The machine, as it actually is
 
