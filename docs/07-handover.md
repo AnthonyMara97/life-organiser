@@ -1,9 +1,8 @@
 # 07 — Session Handover
 
-**Last updated:** 1 December 2026, end of the Monday session.
-**The transfer process is complete** — detection rebuilt (hashed account refs,
-ranked matching), committed and pushed to GitHub (`76ceade`). **Week 4 (the
-dashboard) is next.**
+**Last updated:** 3 December 2026, end of the Week 4 session.
+**Week 4 (the dashboard) is complete, committed and pushed (`7ad238a`).** The
+two-tier ledger is settled (D35). Still not deployed.
 
 > Position lives in `docs/00-status.md`. Read that first.
 
@@ -11,48 +10,47 @@ dashboard) is next.**
 
 ## 0. Start here
 
-### 0.1 What landed today (1 Dec)
+### 0.1 The next blocking decision
 
-- **Transfer detection rebuilt.** `classifyImportedRow` (in
-  `src/lib/transfer-detection.ts`) replaces `detectTransferCandidate` and
-  classifies every imported row as `ordinary` / `internal` / `incoming` /
-  `outgoing`, prefilled for review; ordinary rows auto-confirm. The review
-  screen now shows only genuine candidates, prefilled.
-- **Over-flagging cut.** "Fast Pymt"/"OSKO" are payment *rails*, not transfer
-  markers — they now mark a row as money-movement only. The 29 Nov keyword set
-  flagged ~48% of rows; this drops to the transfer-marker rows plus the silent
-  transfers recovered by amount matching.
-- **Silent transfers caught.** Amount+date matching runs across the whole batch,
-  so the mortgage (which arrives as "Fast Pymt In … Mortgage") is now paired
-  with its "-OSKO" leg.
-- **Merchant purchases excluded.** A `Card Purchase`/`EFTPOS`/`BPAY` row can
-  never be a transfer leg — the "$20 business deposit ↔ shop purchase" false
-  pair is gone.
-- **Account numbers hashed (D34).** `Account.bankRef` now stores a sha256 hash of
-  the full account number, matched by hashing digit-runs in narratives — never
-  the number itself. Refines D33 (the last-4-digit reference was ambiguous).
-- **Ranked matching.** When several rows share an amount, the closest date and
-  matching reference words win instead of an arbitrary "first" match.
-- **89 tests** (was 79 on 29 Nov).
+**Deployment.** Weeks 3 and 4 are on `main` but not in production — production is
+still the 25 Nov build and the `20261129042311` migration has not been applied to
+`production`. Options: (a) apply the migration and deploy now, or (b) hold until
+the balance/amount checks in the review land. Recommendation: deploy now — the
+transfer-detection and dashboard work is coherent and already on `main`, and
+deploying unblocks a real-device check of everything since Week 3; the
+balance/amount checks are additive and don't need to ride the same deploy. Cost
+to reverse: none — deploying again is routine.
 
-### 0.2 What is deployed
+### 0.2 What landed today (3 Dec)
 
-**Nothing changed.** Production is still the 25 Nov build (`8ba692e`). The code
-is on `main`, but the `20261129042311` migration has **not** been applied to
-`production`. Deploying is a separate, deliberate step (apply the migration, then
-verify the deployed app).
+- **Dashboard** — month in/out/net, recent activity, an "uncategorised" count and
+  an "awaiting review" count under "Needs attention", and the month's transfer
+  pairs. Replaces the placeholder.
+- **Accounts list with computed balances** — `openingBalanceCents` plus the sum of
+  live transactions, one grouped query, both tiers counted.
+- **Shared month selector** — one component used by the dashboard and the
+  transactions screen; the transactions screen carries its filters across month
+  changes.
+- **Two-tier ledger settled (D35)** — the dashboard counts both `needs_review` and
+  `confirmed`; the unvetted slice is surfaced, not hidden.
+- **94 tests** (was 89).
 
-### 0.3 What remains
+### 0.3 What was decided and left
 
-1. **The two-tier ledger** (`needs_review` / `confirmed`): does the dashboard
-   count unreviewed imported rows? Still open — blocks Week 4.
-2. **One-sided transfers** — deferred to Week 4, to be resolved by categories
-   (including a "friend transfers" category), not by a special flag.
-3. **Week 4** — dashboard, accounts list with balances, month selector, transfer
-   pairs.
-4. **Balance check + amount check** in the review — still not built.
-5. **Deploy** — apply the migration to `production` once Week 4 settles the
-   ledger question.
+- **Manual transfers: import-only for now.** A transfer between own accounts is
+  created by the import review only; there is no manual "record a transfer" form.
+  Manual entry arrives with Week 10 income allocation.
+- **Transactions "net" still counts transfer legs.** For a same-month pair the two
+  legs cancel; a cross-month transfer leaves an orphaned leg in the net (spotted
+  during the "Done when" check: a $50 "Destiny's birthday" transfer straddling
+  31 Oct / 1 Nov). Cleaning this up is deferred to Week 10.
+
+### 0.4 What remains
+
+1. **Deploy** — apply `20261129042311` to `production` and verify.
+2. **Balance check + amount check** in the review — not built (the amount check is
+   deferred to the edit dialog).
+3. **Bills (W8), income allocation (W10), hardening (W11).**
 
 ---
 
@@ -67,70 +65,67 @@ concept per session, review before commit, one logical change per commit.
 |---|---|
 | Import source | ✅ CSV (D10) |
 | Transfer detection | ✅ rebuilt — classify + rank (1 Dec) |
-| Account reference | ✅ sha256 hash of full number (D34, refines D33) |
+| Account reference | ✅ sha256 hash of full number (D34) |
 | Dedupe | ✅ multiset difference (D31) |
 | Review UI | ✅ prefilled candidates, ordinary auto-confirmed |
+| Two-tier ledger | ✅ D35 — dashboard counts both tiers, unvetted slice surfaced |
+| Dashboard | ✅ month in/out/net, recent activity, uncategorised + awaiting-review, transfer pairs |
+| Accounts balances | ✅ computed (opening + live transactions) |
+| Month selector | ✅ shared component |
+| Manual transfers | ⏳ deferred to Week 10 |
+| Transactions net vs transfers | ⏳ deferred to Week 10 (cross-month orphan leg) |
 | Balance check | ❌ not built |
 | Amount check | ❌ deferred to the edit dialog |
-| Two-tier ledger | ❓ open — blocks Week 4 |
-| Deployment | ⚠️ still the 25 Nov build; migration not applied to `production` |
+| Deployment | ⚠️ migration not applied to `production` |
 
 ## 3. Next actions, in order
 
-1. Decide the **two-tier ledger** (first thing in the Week 4 session).
-2. Week 4: dashboard totals, accounts list with balances, month selector,
-   transfer pairs.
-3. Add the **balance check** and **amount check** to the review.
-4. Apply the migration to `production` and deploy.
+1. Decide deployment (now vs after the balance/amount checks) and deploy.
+2. Add the balance check and amount check to the review.
+3. Week 5 (budgets).
 
 ## 4. The machine, as it actually is
 
-- The **dev database** has 6 accounts (bank refs are now hashes) and 156
-  disposable test rows from the 1 Dec re-test. That import predates the ranking
-  fix, so a fresh re-import would show the corrected pairings. Re-wipe before any
-  real use.
+- The **dev database** has 6 accounts (hashed bank refs) and 156 disposable test
+  rows from the 1 Dec re-test; they predate the ranking fix, and a cross-month
+  transfer ("Destiny's birthday", 31 Oct / 1 Nov) leaves an orphaned leg in
+  November's transactions net. Re-wipe before any real use.
 - **SSH / git push:** the key `~/.ssh/id_ed25519` is passphrase-protected. The
   agent runs on `/tmp/ssh-agent.sock`; after a reboot run `bash ~/unlock-ssh.sh`
-  to reload the key (recipe is in `AGENTS.md`).
-- A test clone exists at `~/repos/life-organiser-optc` — safe to delete now that
-  the work is merged to `main`.
+  to reload it (recipe in `AGENTS.md`). The 3 Dec push was done directly in a
+  terminal window (no agent), so the agent is not currently loaded.
+- A test clone exists at `~/repos/life-organiser-optc` — safe to delete.
 
-## 5. What was actually done (1 Dec)
+## 5. What was actually done (3 Dec)
 
-Built in the clone, then merged to `main` and pushed:
-
-- `src/lib/account-ref.ts` — `accountNumberHash` + `accountNumberCandidates`.
-- `src/lib/transfer-detection.ts` — the classifier: account-number hash match
-  (high), amount+date match with a member-name confidence boost (medium/low),
-  transfer marker → incoming/outgoing, else ordinary. `isTransferLike` gates
-  which rows can be a transfer leg.
-- `src/server/import.ts` — passes member surnames into the classifier; the
-  counterpart finder requires a transfer-like leg and picks the closest date.
-- `src/actions/accounts.ts`, `src/lib/validation/accounts.ts`,
-  `src/components/accounts/account-form.tsx` — account number is hashed before
-  storage; the form asks for the full number.
-- `src/app/(app)/accounts/page.tsx` — no longer prints any reference.
-- `src/components/import/review-screen.tsx` — prefilled candidates, ordinary
-  rows collapsed and auto-confirmed, a "check the account" hint on low/medium
-  confidence.
-- `tests/transfer-detection.test.ts` — rewritten + new ranking/isTransferLike
-  coverage.
+- `src/server/dashboard.ts` — `getMonthOverview`, `getOutstandingCounts`,
+  `getRecentActivity`, `listTransferPairs`; every total counts both tiers and
+  excludes transfer legs.
+- `src/lib/transfer-pairs.ts` — pure helper: transfer legs → from/to pairs.
+- `src/components/month-selector.tsx` — shared month navigation.
+- `src/app/(app)/dashboard/page.tsx` — the dashboard, replacing the placeholder.
+- `src/server/accounts.ts` — `listAccountsWithBalances`.
+- `src/app/(app)/accounts/page.tsx` — balances shown; stale bank-reference copy
+  corrected to D34.
+- `src/app/(app)/transactions/page.tsx` — uses the shared month selector.
+- `tests/transfer-pairs.test.ts` — 5 tests.
+- `src/lib/validation/accounts.ts`, `prisma/schema.prisma` — D33→D34 comment fixes.
 
 ## 6. What to read, in what order
 
 | File | Why |
 |---|---|
-| `docs/00-status.md` | Position, settled D1–D34, open questions |
+| `docs/00-status.md` | Position, settled D1–D35, open questions |
 | `AGENTS.md` | Standing rules, including the SSH unlock recipe |
 | This file | Detail behind the status |
-| `docs/03-architecture.md` §12 | D34 reasoning |
+| `docs/03-architecture.md` §12 | D35 reasoning |
 
 ## 7. The session's architectural concept
 
-**Matching on a one-way hash instead of the secret.** The bank narrative names an
-account by its number, but the app must never store or show a real account
-number. It stores a sha256 hash and matches by hashing each digit-run in the
-description — so the data is useless if the database leaks, yet matching is
-unambiguous. The same "never trust the outside world" instinct runs through the
-whole importer: it ranks candidates and leaves the final decision to a human
-tick.
+**Derived data is computed, not stored.** Balances and totals — the month's
+in/out/net, the "uncategorised" and "awaiting review" counts, an account's
+balance — are sums and counts over transactions at read time. There is no
+`balance` or `total` column to drift out of sync: the schema stores only opening
+balances, and the dashboard derives everything else with SQL aggregates. The rule
+already existed for budgets; Week 4 is the first screen that reads balances and
+totals back out, which is what makes it trustworthy.

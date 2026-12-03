@@ -9,20 +9,22 @@
 
 ---
 
-**POSITION:** Transfer process **complete and pushed** to GitHub (`76ceade`): the
-importer now classifies every row (ordinary / internal / incoming / outgoing),
-matches account numbers by one-way hash, and ranks transfer candidates. Week 4
-(the dashboard) is next. **Still not deployed** — production is on the 25 Nov
-build and the `20261129042311` migration has not been applied to `production`.
+**POSITION:** Week 4 (the dashboard) **complete, committed and pushed**
+(`7ad238a`): month in/out/net, recent activity, the uncategorised and
+awaiting-review counts, transfer pairs, the accounts list with computed
+balances, and a shared month selector. The two-tier ledger is settled (D35) —
+the dashboard counts both tiers. **Still not deployed** — production is on the
+25 Nov build and the `20261129042311` migration has not been applied to
+`production`.
 
 **Deployed at:** `https://life-organiser-eight.vercel.app` (auto-deploys from
 `main`; production data on the Neon `production` branch).
 
 | | |
 |---|---|
-| **Done** | Database on Neon (19 Nov) · Auth.js + allowlist (20 Nov) · `User` provisioning (21 Nov) · separate `dev` data branch (23 Nov) · app shell closed against XC-3 (23 Nov) · **deployed and signed in from a phone (23 Nov)** · **two-person allowlist test (24 Nov)** · **Phase 1 finance schema + production migration (24 Nov)** · **transactions list (24 Nov)** · **quick-add expense form (24 Nov)** · **edit/delete with a 10-second undo, soft delete (25 Nov)** · **categories with archive (25 Nov)** · **filters — account, category, status, text (25 Nov)** · **mentor review access (25 Nov)** · **Week 3 deployed to production (25 Nov)** · **six-account structure recorded + business account settled (25 Nov)** · **real-export import investigation (25 Nov)** · **import format settled on CSV (29 Nov)** · **FIN-8 first slice — parser, dedupe, accounts, review screen (29 Nov)** · **transfer detection rebuilt — hashed refs, ranked matching (1 Dec)** |
-| **In progress** | Week 4 — dashboard, accounts list with balances, transfer pairs |
-| **Not started** | Bills (W8) · income allocation (W10) · hardening (W11) · balance + amount checks in the review |
+| **Done** | Database on Neon (19 Nov) · Auth.js + allowlist (20 Nov) · `User` provisioning (21 Nov) · separate `dev` data branch (23 Nov) · app shell closed against XC-3 (23 Nov) · **deployed and signed in from a phone (23 Nov)** · **two-person allowlist test (24 Nov)** · **Phase 1 finance schema + production migration (24 Nov)** · **transactions list (24 Nov)** · **quick-add expense form (24 Nov)** · **edit/delete with a 10-second undo, soft delete (25 Nov)** · **categories with archive (25 Nov)** · **filters — account, category, status, text (25 Nov)** · **mentor review access (25 Nov)** · **Week 3 deployed to production (25 Nov)** · **six-account structure recorded + business account settled (25 Nov)** · **real-export import investigation (25 Nov)** · **import format settled on CSV (29 Nov)** · **FIN-8 first slice — parser, dedupe, accounts, review screen (29 Nov)** · **transfer detection rebuilt — hashed refs, ranked matching (1 Dec)** · **Week 4 dashboard — month in/out/net, recent activity, uncategorised count, transfer pairs, computed account balances, shared month selector (3 Dec)** |
+| **In progress** | — |
+| **Not started** | Deploy (apply `20261129042311` to production, verify) · balance + amount checks in the review · Bills (W8) · income allocation (W10) · hardening (W11) |
 | **Unverified** | The quick-add form on the deployed app (production has no accounts or categories yet, so it shows the setup note) · edit/delete on the deployed app for the same reason — both were verified locally against `dev` · the ranking fix (the dev re-test predates it — re-import to confirm) |
 
 ## Awaiting decision
@@ -31,13 +33,16 @@ Each of these must be put to Anthony in the standard shape — the decision, two
 three options, a recommendation stating what it entails and why, the cost to
 reverse. Never as a bare question.
 
-1. **The two-tier ledger** (`needs_review` / `confirmed`): whether the monthly
-   overview counts imported rows before they are reviewed and confirmed. Still
-   open; it blocks the Week 4 dashboard and matters because one-sided transfer
-   legs can stay unreviewed until Anthony resolves them.
-2. **One-sided transfers** — deferred to Week 4. They will be resolved by
-   categories (including a "friend transfers" category), not by a special
-   exclusion flag; until then they land as ordinary uncategorised rows.
+1. **Deployment.** Weeks 3 and 4 are on `main` but not in production — production
+   is still the 25 Nov build and the `20261129042311` migration has not been
+   applied to `production`. Decide whether to deploy now, or hold until the
+   balance/amount checks in the review land.
+
+   *(One-sided transfers are no longer open: they are resolved by categories —
+   including a "friend transfers" category — not by a special flag, and the edit
+   dialog already files them. The transactions list's "net" still counts transfer
+   legs, so a cross-month transfer leaves an orphaned leg in the net; that
+   cleanup is deferred to Week 10.)*
 
 ## Settled — do not re-ask, do not present as a choice
 
@@ -79,6 +84,7 @@ Full reasoning in `03-architecture.md` §12; environments in §11. Cite the ID.
 | D32 | `Transaction.categoryId` is nullable — a transfer leg has no category |
 | D33 | `Account.bankRef` stores each account's own reference (last 4–5 digits, never displayed) |
 | D34 | `Account.bankRef` stores a sha256 hash of the full account number (refines D33 — the last-4 reference was ambiguous) |
+| D35 | The dashboard counts both ledger tiers (`needs_review` / `confirmed`); the unvetted slice is surfaced under "Needs attention" |
 
 **When a document and the live system disagree, the live system wins — say so and
 ask.** Neon, Google Cloud and Vercel hold state this repository cannot see. A

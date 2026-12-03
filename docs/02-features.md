@@ -49,7 +49,10 @@ The core record. Everything else is derived from it.
 
 > Status 25 Nov 2026: quick-add, the month list, edit/delete with the 10-second
 > undo (soft delete, D27) and the filters are built and verified at 390px.
-> Transfers remain.
+> Transfers: linked pairs are created by the import review and shown on the
+> dashboard (3 Dec). Manual "record a transfer" entry is deferred to Week 10, and
+> the transactions list's "net" still counts transfer legs (a cross-month
+> transfer leaves an orphaned leg) — both cleaned up in Week 10.
 
 - Fields: date, amount (signed cents), account, category, merchant/description,
   note, created by, source (`manual` / `import` / `ai`), status
@@ -100,6 +103,11 @@ The core record. Everything else is derived from it.
 
 One screen that answers "where are we this month?".
 
+> Status 3 Dec 2026: built — month selector, income/expenses/net, the
+> uncategorised and awaiting-review counts, recent activity, and transfer pairs.
+> Budget progress (W5), bills (W8) and the six-month trend (W7) arrive in their
+> own weeks.
+
 - Month selector with current month default.
 - Income, expenses, net for the month.
 - Budget progress for the top categories, with a link to all.
@@ -129,10 +137,10 @@ One screen that answers "where are we this month?".
 > Status 29 Nov 2026: **first slice built, not deployed**. The format is settled
 > on CSV (D10): a CSV/QIF/PDF comparison found CSV and QIF content-identical and
 > PDF too brittle, and none provides a unique id. Built: the CSV parser (both bank
-> formats), idempotent dedupe (D31), `bankRef` account setup (D33), and the
-> import/review flow with transfer suggestion. Remaining: one-sided transfers, the
-> balance check, the amount check and the two-tier ledger — see `docs/00-status.md`
-> and `docs/reference/csv-import-findings.md`.
+> formats), idempotent dedupe (D31), `bankRef` account setup (D34), the
+> import/review flow with transfer suggestion, and the two-tier ledger (D35 — the
+> dashboard counts both tiers). Remaining: the balance check and the amount check.
+> See `docs/00-status.md` and `docs/reference/csv-import-findings.md`.
 
 Upload a bank CSV from the device, turn rows into transactions, never import the
 same row twice.
