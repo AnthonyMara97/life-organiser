@@ -3,10 +3,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { auth } from "@/lib/auth";
+import { MonthSelector } from "@/components/month-selector";
 import { QuickAddForm } from "@/components/transactions/quick-add-form";
 import { TransactionTable } from "@/components/transactions/transaction-table";
 import {
-  addMonthsClamped,
   formatMonthLabel,
   isMonth,
   todayInTimeZone,
@@ -112,9 +112,6 @@ export default async function TransactionsPage({
 
   const monthLabel = formatMonthLabel(month);
   const today = todayInTimeZone();
-  const thisMonth = currentMonth();
-  const previousMonth = addMonthsClamped(`${month}-01`, -1).slice(0, 7);
-  const nextMonth = addMonthsClamped(`${month}-01`, 1).slice(0, 7);
   const firstOnPage =
     result.totalCount === 0 ? 0 : (result.page - 1) * PAGE_SIZE + 1;
   const lastOnPage = Math.min(result.page * PAGE_SIZE, result.totalCount);
@@ -141,33 +138,7 @@ export default async function TransactionsPage({
           </p>
         </div>
 
-        <div className="flex items-center gap-1 text-sm">
-          <Link
-            href={listHref(previousMonth, 1, filters)}
-            aria-label="Previous month"
-            className={paginationLink}
-          >
-            ←
-          </Link>
-          <span className="min-w-36 text-center text-sm font-medium text-ink">
-            {monthLabel}
-          </span>
-          <Link
-            href={listHref(nextMonth, 1, filters)}
-            aria-label="Next month"
-            className={paginationLink}
-          >
-            →
-          </Link>
-          {month !== thisMonth ? (
-            <Link
-              href={listHref(thisMonth, 1, filters)}
-              className="ml-2 text-xs text-ink-muted underline-offset-4 hover:text-ink hover:underline"
-            >
-              This month
-            </Link>
-          ) : null}
-        </div>
+        <MonthSelector month={month} getHref={(m) => listHref(m, 1, filters)} />
       </div>
 
       {activeAccounts.length > 0 && activeExpenseCategories.length > 0 ? (
