@@ -7,7 +7,7 @@ import { z } from "zod";
  * (e.g. the digits in "Transfer To: 814282 52229774"). It is optional — an
  * account can exist before its number is recorded — but without it the import
  * can't match that account's transfers by number. The server stores only a
- * one-way hash, never the number itself (D33).
+ * sha256 hash, never the number itself (D34).
  */
 export const accountInputSchema = z.object({
   name: z

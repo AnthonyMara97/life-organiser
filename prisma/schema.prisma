@@ -114,9 +114,10 @@ model Account {
   openingBalanceCents Int          @default(0)
   currency            String       @default("AUD")
   colour              String?
-  // The account's own reference (last 4–5 digits of the account number), used
-  // to match the counterparty named in an imported transfer's narrative against
-  // this account. Entered once, never displayed (D33).
+  // The account's own reference, stored as a sha256 hash of the full account
+  // number, used to match the counterparty named in an imported transfer's
+  // narrative against this account. The number itself is never stored or
+  // displayed (D34, refining D33).
   bankRef             String?
   archivedAt          DateTime?    @db.Timestamptz(3)
   sortOrder           Int          @default(0)

@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 
 import { AccountForm } from "@/components/accounts/account-form";
 import { auth } from "@/lib/auth";
-import { listAccounts } from "@/server/accounts";
+import { formatCents } from "@/lib/money";
+import { listAccountsWithBalances } from "@/server/accounts";
 
 export const metadata: Metadata = { title: "Accounts — Life Organiser" };
 
@@ -23,7 +24,7 @@ export default async function AccountsPage() {
     redirect("/login");
   }
 
-  const accounts = await listAccounts(householdId);
+  const accounts = await listAccountsWithBalances(householdId);
   const active = accounts.filter((account) => !account.archived);
 
   return (
@@ -44,9 +45,9 @@ export default async function AccountsPage() {
       </div>
 
       <p className="rounded-lg border border-dashed border-line bg-surface px-4 py-3 text-xs leading-relaxed text-ink-muted">
-        The six household accounts. Each one&apos;s bank reference is the last
-        4–5 digits of its account number, used only to match transfers between
-        accounts on import — never shown on a transaction.
+        Each account records a bank reference as a one-way hash, used only to
+        match transfers between accounts on import — the number itself is never
+        stored or shown (D34).
       </p>
 
       <AccountForm />
@@ -78,6 +79,13 @@ export default async function AccountsPage() {
                     {account.bankRef ? " · account number set" : " · no account number"}
                   </p>
                 </div>
+                <span
+                  className={`whitespace-nowrap text-sm tabular-nums ${
+                    account.balanceCents < 0 ? "text-danger" : "text-ink"
+                  }`}
+                >
+                  {formatCents(account.balanceCents)}
+                </span>
               </li>
             ))}
           </ul>
