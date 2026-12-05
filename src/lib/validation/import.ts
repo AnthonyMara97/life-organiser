@@ -21,16 +21,39 @@ export type ImportEntry = z.infer<typeof importEntrySchema>;
 /**
  * One row's decision from the review screen.
  *
- * `action` is what the human said the row is: an internal transfer to a named
- * counterparty account, an incoming payment (external income), or an outgoing
- * (external transfer/expense). `counterpartyAccountId` is required for
- * `internal`. Rows classified `ordinary` are auto-confirmed and carry no
- * decision.
+ * `action` is what the human said the row is: an internal transfer, an incoming
+ * payment (external income), or an outgoing one (external transfer/expense).
+ *
+ * An `internal` decision names *both* the counterparty account and the exact
+ * counterpart row (`counterpartId`): a transfer is never paired from an account
+ * and an amount alone, because several rows can qualify. The other leg must
+ * decide the mirror image — the server checks that (src/lib/import-settlement).
+ * `incoming` / `outgoing` carry neither field, and a decision with fields it
+ * should not have is rejected rather than quietly trimmed. Rows classified
+ * `ordinary` are auto-confirmed and carry no decision.
  */
-export const reviewDecisionSchema = z.object({
+const internalDecisionSchema = z.strictObject({
   id: z.string().min(1, "Choose a transaction"),
-  action: z.enum(["internal", "incoming", "outgoing"]),
-  counterpartyAccountId: z.string().min(1, "Choose the other account").optional(),
+  action: z.literal("internal"),
+  counterpartyAccountId: z.string().min(1, "Choose the other account"),
+  counterpartId: z.string().min(1, "Choose the matching transaction"),
 });
 
+const externalDecisionSchema = z.strictObject({
+  id: z.string().min(1, "Choose a transaction"),
+  action: z.enum(["incoming", "outgoing"]),
+  counterpartyAccountId: z.undefined().optional(),
+  counterpartId: z.undefined().optional(),
+});
+
+export const reviewDecisionSchema = z.discriminatedUnion("action", [
+  internalDecisionSchema,
+  externalDecisionSchema,
+]);
+
 export const reviewDecisionsSchema = z.array(reviewDecisionSchema).max(500);
+
+export const importBatchIdSchema = z.string().min(1).max(100);
+
+export type ReviewDecision = z.infer<typeof reviewDecisionSchema>;
+export type InternalReviewDecision = z.infer<typeof internalDecisionSchema>;

@@ -72,6 +72,8 @@ model Household {
   // nullable: a household can exist before a target is set.
   savingsTargetCents Int?
   savingsTargetOn    DateTime? @db.Date
+  // Null keeps the built-in baseline until a household member chooses a model.
+  goDecisionModel     String?
 
   users         User[]
   accounts      Account[]

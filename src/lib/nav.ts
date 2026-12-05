@@ -22,5 +22,5 @@ export const navItems: NavItem[] = [
   { label: "Budgets", tab: true },
   { label: "Bills", tab: true },
   { label: "Reports" },
-  { label: "Settings", tab: true },
+  { label: "Settings", href: "/settings", tab: true },
 ];
