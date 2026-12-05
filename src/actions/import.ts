@@ -1,21 +1,20 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { randomUUID } from "node:crypto";
 
 import { auth } from "@/lib/auth";
 import { parseBankCsv } from "@/lib/csv-import";
-import { isoDay } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { transactionFingerprint } from "@/lib/fingerprint";
 import {
+  importBatchIdSchema,
   importEntriesSchema,
   reviewDecisionsSchema,
   type ImportEntry,
 } from "@/lib/validation/import";
 import {
-  findTransferCounterpart,
   insertImportedRows,
+  settleImportBatch,
   type ImportRow,
 } from "@/server/import";
 
@@ -30,8 +29,12 @@ export type ImportActionResult = {
 export type ReviewOutcome = {
   ok: boolean;
   message?: string;
+  /** Transfers linked (pairs of rows). */
   linkedCount?: number;
+  /** Rows settled as an incoming or outgoing payment with no partner. */
   oneSidedCount?: number;
+  /** Every row confirmed, both legs of each transfer included. */
+  confirmedCount?: number;
 };
 
 /**
@@ -116,15 +119,17 @@ export async function importCsvRows(
 }
 
 /**
- * Applies the review decisions for one import.
+ * Applies the review decisions for one import, all or nothing.
  *
- * Internal transfers are linked first: the row and its matched leg get a shared
- * `transferGroupId` and both become `confirmed` with no category (D32). Rows the
- * reviewer marked `incoming` or `outgoing` (one-sided) are confirmed as ordinary
- * income/expense, and every row without a decision — the auto-confirmed
- * `ordinary` rows — is confirmed too. The counterpart leg must be in the same
- * batch and still unlinked — a transfer is never paired on amount and date
- * alone.
+ * Every row the review asked about needs exactly one decision. An `internal`
+ * decision names the exact counterpart row and its account, and the two rows
+ * must name each other with equal, opposite amounts in different accounts; both
+ * legs then share a `transferGroupId` and are confirmed with no category (D32).
+ * `incoming` and `outgoing` rows are confirmed as ordinary income/expense, and
+ * the auto-confirmed `ordinary` rows are confirmed with them. A transfer is
+ * never inferred from amount and date, and a stale, finished, incomplete or
+ * contradictory review is rejected without writing anything — see
+ * `settleImportBatch`.
  */
 export async function finishImportReview(
   batchId: string,
@@ -137,93 +142,27 @@ export async function finishImportReview(
     return { ok: false, message: "Your session expired. Sign in again." };
   }
 
-  const parsed = reviewDecisionsSchema.safeParse(decisions);
-  if (!parsed.success) {
+  const parsedBatchId = importBatchIdSchema.safeParse(batchId);
+  const parsedDecisions = reviewDecisionsSchema.safeParse(decisions);
+  if (!parsedBatchId.success || !parsedDecisions.success) {
     return { ok: false, message: "That review could not be understood." };
   }
 
-  const batch = await db.importBatch.findFirst({
-    where: { id: batchId, householdId },
-    select: { id: true },
-  });
-  if (!batch) {
-    return { ok: false, message: "That import no longer exists." };
-  }
-
-  const rows = await db.transaction.findMany({
-    where: { householdId, importBatchId: batch.id, deletedAt: null },
-    select: {
-      id: true,
-      accountId: true,
-      amountCents: true,
-      occurredOn: true,
-      importBatchId: true,
-    },
-  });
-
-  const decisionById = new Map(parsed.data.map((decision) => [decision.id, decision]));
-
-  const linkedRowIds = new Set<string>();
-  let linkedCount = 0;
-  let oneSidedCount = 0;
-
-  for (const row of rows) {
-    const decision = decisionById.get(row.id);
-    if (
-      !decision ||
-      decision.action !== "internal" ||
-      !decision.counterpartyAccountId
-    ) {
-      continue;
-    }
-    if (linkedRowIds.has(row.id)) {
-      continue;
-    }
-
-    const counterpartId = await findTransferCounterpart(
-      householdId,
-      {
-        id: row.id,
-        accountId: row.accountId,
-        amountCents: row.amountCents,
-        occurredOn: isoDay(row.occurredOn),
-        importBatchId: row.importBatchId,
-      },
-      decision.counterpartyAccountId,
-    );
-
-    if (!counterpartId) {
-      // The counterpart leg isn't in this import — the money went to an account
-      // we don't track (business, a second account) or it's an external payment
-      // re-classified as internal. Keep the row as a one-sided (uncategorised)
-      // entry rather than failing the whole review.
-      oneSidedCount += 1;
-      continue;
-    }
-
-    const groupId = randomUUID();
-    await db.transaction.updateMany({
-      where: { id: { in: [row.id, counterpartId] }, householdId, deletedAt: null },
-      data: { transferGroupId: groupId, categoryId: null, status: "confirmed" },
-    });
-
-    linkedRowIds.add(row.id);
-    linkedRowIds.add(counterpartId);
-    linkedCount += 1;
-  }
-
-  const toConfirm = rows
-    .filter((row) => !linkedRowIds.has(row.id))
-    .map((row) => row.id);
-
-  if (toConfirm.length > 0) {
-    await db.transaction.updateMany({
-      where: { id: { in: toConfirm }, householdId, deletedAt: null },
-      data: { status: "confirmed" },
-    });
+  const result = await settleImportBatch(
+    householdId,
+    parsedBatchId.data,
+    parsedDecisions.data,
+  );
+  if (!result.ok) {
+    return { ok: false, message: result.message };
   }
 
   revalidatePath("/transactions");
   revalidatePath("/import");
-  return { ok: true, linkedCount, oneSidedCount };
+  return {
+    ok: true,
+    linkedCount: result.linkedCount,
+    oneSidedCount: result.oneSidedCount,
+    confirmedCount: result.confirmedCount,
+  };
 }
