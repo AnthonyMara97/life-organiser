@@ -13,8 +13,8 @@
  *   carry a `$` and the balance a `CR`/`DR` marker.
  *
  * Money is parsed to signed integer cents here (D4): negative is money out.
- * The balance column is read and discarded — it is a sanity check for the
- * import, not a value to store.
+ * The balance column is read too, so the importer can check the statement
+ * reconciles (opening + imported sum = closing) before the rows are stored.
  */
 
 const MONTH_INDEX: Record<string, number> = {
@@ -41,6 +41,12 @@ export type ParsedTransaction = {
   description: string;
   /** Signed integer cents: negative is money out, positive is money in. */
   amountCents: number;
+  /**
+   * The running balance after this row, in signed integer cents, or null when
+   * the cell was blank or unreadable. Captured for `reconcileStatementBalance`
+   * and never stored on a transaction.
+   */
+  balanceCents: number | null;
 };
 
 export type ParseResult =
@@ -154,6 +160,49 @@ function parseMoneyToCents(value: string): number {
   return Math.round(amount * 100);
 }
 
+/**
+ * Parses the running balance column to signed integer cents, tolerating what
+ * the banks actually emit: a leading `$`, thousands separators, and a trailing
+ * `CR` (credit balance) or `DR` (debit/overdrawn) marker. Unlike amount
+ * parsing, a blank or unreadable balance returns null rather than failing the
+ * file — the balance check is a sanity warning, not a reason to refuse rows.
+ */
+function parseBalanceToCents(value: string): number | null {
+  const trimmed = value.trim();
+  if (trimmed === "") {
+    return null;
+  }
+
+  // The marker sits at the very end, with or without a space before it.
+  const marker = /(CR|DR)$/i.exec(trimmed.replace(/\s/g, ""));
+  const isCredit = marker?.[1].toUpperCase() === "CR";
+  const isDebit = marker?.[1].toUpperCase() === "DR";
+
+  let body = trimmed.replace(/\s/g, "");
+  if (marker) {
+    body = body.slice(0, -2);
+  }
+  body = body.replace(/\$/g, "").replace(/,/g, "");
+
+  if (body === "" || body === "-" || body === ".") {
+    return null;
+  }
+
+  const amount = Number(body);
+  if (!Number.isFinite(amount)) {
+    return null;
+  }
+
+  const magnitude = Math.round(Math.abs(amount) * 100);
+  if (isDebit) {
+    return -magnitude;
+  }
+  if (isCredit) {
+    return magnitude;
+  }
+  return Math.round(amount * 100);
+}
+
 function isoFromParts(year: number, month: number, day: number): string {
   const asUtc = new Date(Date.UTC(year, month - 1, day));
   const isRealDate =
@@ -215,6 +264,11 @@ export function parseBankCsv(text: string): ParseResult {
     };
   }
 
+  // The balance column is found by name so an extra column in a bank's layout
+  // cannot shift it. If it is absent, every row's balance is null and the
+  // reconcile check simply reports "unavailable".
+  const balanceIndex = header.indexOf("Balance");
+
   const parsed: ParsedTransaction[] = [];
 
   for (let index = 1; index < rows.length; index += 1) {
@@ -252,7 +306,10 @@ export function parseBankCsv(text: string): ParseResult {
         throw new Error("has no description");
       }
 
-      parsed.push({ occurredOn, description, amountCents });
+      const balanceCents =
+        balanceIndex >= 0 ? parseBalanceToCents(cells[balanceIndex] ?? "") : null;
+
+      parsed.push({ occurredOn, description, amountCents, balanceCents });
     } catch (error) {
       return {
         ok: false,
@@ -264,4 +321,68 @@ export function parseBankCsv(text: string): ParseResult {
   }
 
   return { ok: true, format, rows: parsed };
+}
+
+/**
+ * The outcome of checking that a statement's running balance is internally
+ * consistent — the FIN-8 balance check (opening balance + imported sum should
+ * equal the closing balance).
+ */
+export type StatementBalanceCheck =
+  | { kind: "unavailable" }
+  | { kind: "reconciled"; openingCents: number; closingCents: number }
+  | {
+      kind: "mismatch";
+      openingCents: number;
+      closingCents: number;
+      expectedClosingCents: number;
+      differenceCents: number;
+    };
+
+/**
+ * Checks a statement against itself, in the file's own row order.
+ *
+ * The opening balance is not a column — it is derived from the first row's
+ * running balance minus that row's own net. Because the two banks export in
+ * opposite orders (Westpac's data export is newest-first, Great Southern's app
+ * export oldest-first), the direction is detected by comparing the first and
+ * last row dates rather than assumed. A mismatch means the balance column does
+ * not move by the visible transactions — a missing row in the middle, a
+ * truncated file, or a mangled balance — and is reported as a warning, never a
+ * refusal.
+ */
+export function reconcileStatementBalance(
+  rows: Array<{
+    occurredOn: string;
+    amountCents: number;
+    balanceCents: number | null;
+  }>,
+): StatementBalanceCheck {
+  if (rows.length === 0 || rows.some((row) => row.balanceCents === null)) {
+    return { kind: "unavailable" };
+  }
+
+  const first = rows[0];
+  const last = rows[rows.length - 1];
+
+  const oldestFirst = first.occurredOn <= last.occurredOn;
+  const openingRow = oldestFirst ? first : last;
+  const closingRow = oldestFirst ? last : first;
+
+  const openingCents = (openingRow.balanceCents as number) - openingRow.amountCents;
+  const closingCents = closingRow.balanceCents as number;
+  const sumCents = rows.reduce((total, row) => total + row.amountCents, 0);
+  const expectedClosingCents = openingCents + sumCents;
+
+  if (expectedClosingCents === closingCents) {
+    return { kind: "reconciled", openingCents, closingCents };
+  }
+
+  return {
+    kind: "mismatch",
+    openingCents,
+    closingCents,
+    expectedClosingCents,
+    differenceCents: closingCents - expectedClosingCents,
+  };
 }

@@ -4,10 +4,11 @@ import { revalidatePath } from "next/cache";
 import { randomUUID } from "node:crypto";
 
 import { auth } from "@/lib/auth";
-import { parseBankCsv } from "@/lib/csv-import";
+import { parseBankCsv, reconcileStatementBalance } from "@/lib/csv-import";
 import { isoDay } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { transactionFingerprint } from "@/lib/fingerprint";
+import { formatCents } from "@/lib/money";
 import {
   importEntriesSchema,
   reviewDecisionsSchema,
@@ -25,6 +26,8 @@ export type ImportActionResult = {
   importedCount?: number;
   skippedCount?: number;
   batchId?: string;
+  /** One per file whose running balance does not reconcile (never blocks). */
+  warnings?: string[];
 };
 
 export type ReviewOutcome = {
@@ -67,6 +70,7 @@ export async function importCsvRows(
   const validIds = new Set(accounts.map((account) => account.id));
 
   const rows: ImportRow[] = [];
+  const warnings: string[] = [];
 
   for (const entry of parsed.data) {
     if (!validIds.has(entry.accountId)) {
@@ -76,6 +80,18 @@ export async function importCsvRows(
     const result = parseBankCsv(entry.content);
     if (!result.ok) {
       return { ok: false, message: `${entry.fileName}: ${result.error}` };
+    }
+
+    // FIN-8 balance check: the statement is verified against itself before any
+    // row is stored. A mismatch is a warning, never a refusal — the rows still
+    // land as `needs_review` for the human to eyeball.
+    const balanceCheck = reconcileStatementBalance(result.rows);
+    if (balanceCheck.kind === "mismatch") {
+      warnings.push(
+        `${entry.fileName}: the running balance doesn't reconcile — expected ${formatCents(
+          balanceCheck.expectedClosingCents,
+        )}, but the file ends at ${formatCents(balanceCheck.closingCents)}.`,
+      );
     }
 
     for (const row of result.rows) {
@@ -112,6 +128,7 @@ export async function importCsvRows(
     importedCount: result.importedCount,
     skippedCount: result.skippedCount,
     batchId: result.batchId,
+    warnings,
   };
 }
 

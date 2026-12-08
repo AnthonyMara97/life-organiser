@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { importCsvRows } from "@/actions/import";
@@ -17,12 +18,16 @@ export function ImportForm({ accounts }: { accounts: Account[] }) {
   const [files, setFiles] = useState<File[]>([]);
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
+  const [warnings, setWarnings] = useState<string[]>([]);
+  const [completedBatchId, setCompletedBatchId] = useState<string | null>(null);
 
   const handleFiles = (list: FileList | null) => {
     const next = Array.from(list ?? []);
     setFiles(next);
     setMapping({});
     setError(null);
+    setWarnings([]);
+    setCompletedBatchId(null);
   };
 
   const handleSubmit = () => {
@@ -50,7 +55,12 @@ export function ImportForm({ accounts }: { accounts: Account[] }) {
       const result = await importCsvRows(entries);
 
       if (result.ok && result.batchId) {
-        router.push(`/import/review?batch=${result.batchId}`);
+        if (result.warnings && result.warnings.length > 0) {
+          setWarnings(result.warnings);
+          setCompletedBatchId(result.batchId);
+        } else {
+          router.push(`/import/review?batch=${result.batchId}`);
+        }
       } else {
         setError(result.message ?? "Import failed.");
       }
@@ -111,6 +121,32 @@ export function ImportForm({ accounts }: { accounts: Account[] }) {
         <p role="alert" className="text-sm text-danger">
           {error}
         </p>
+      ) : null}
+
+      {completedBatchId && warnings.length > 0 ? (
+        <section
+          aria-label="Import warnings"
+          className="rounded-lg border border-line bg-surface p-4"
+        >
+          <h2 className="text-sm font-medium text-ink">
+            Imported, with a warning
+          </h2>
+          <ul className="mt-2 space-y-1 text-sm text-ink-muted">
+            {warnings.map((warning) => (
+              <li key={warning}>{warning}</li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-ink-muted">
+            The rows are imported as &ldquo;needs review&rdquo; — check them
+            before confirming.
+          </p>
+          <Link
+            href={`/import/review?batch=${completedBatchId}`}
+            className="mt-3 inline-block rounded-md bg-accent px-4 py-2 text-sm font-medium text-on-accent hover:opacity-90"
+          >
+            Review this import
+          </Link>
+        </section>
       ) : null}
 
       <button

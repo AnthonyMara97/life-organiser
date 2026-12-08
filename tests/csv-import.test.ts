@@ -4,6 +4,7 @@ import {
   normaliseDescription,
   parseBankCsv,
   parseCsv,
+  reconcileStatementBalance,
 } from "../src/lib/csv-import";
 
 describe("parseCsv", () => {
@@ -45,6 +46,7 @@ describe("parseBankCsv — Westpac 8-column", () => {
           occurredOn: "2026-11-27",
           description: "EFTPOS DEBIT 0123 WOOLWORTHS METRO, NORTH 27/11",
           amountCents: -4560,
+          balanceCents: 112040,
         },
       ],
     });
@@ -80,11 +82,13 @@ describe("parseBankCsv — Great Southern 5-column", () => {
           occurredOn: "2026-10-29",
           description: "Coffee at the corner",
           amountCents: -550,
+          balanceCents: 12000,
         },
         {
           occurredOn: "2026-11-01",
           description: "Salary deposit",
           amountCents: 120000,
+          balanceCents: 130000,
         },
       ],
     });
@@ -130,5 +134,57 @@ describe("normaliseDescription", () => {
     expect(normaliseDescription("  EFTPOS DEBIT   0123  WOOLWORTHS ")).toBe(
       "eftpos debit 0123 woolworths",
     );
+  });
+});
+
+describe("reconcileStatementBalance", () => {
+  it("reconciles an oldest-first statement", () => {
+    const rows = [
+      { occurredOn: "2026-11-01", amountCents: -550, balanceCents: 9950 },
+      { occurredOn: "2026-11-02", amountCents: 20000, balanceCents: 29950 },
+    ];
+    expect(reconcileStatementBalance(rows)).toEqual({
+      kind: "reconciled",
+      openingCents: 10500,
+      closingCents: 29950,
+    });
+  });
+
+  it("reconciles a newest-first statement", () => {
+    const rows = [
+      { occurredOn: "2026-11-02", amountCents: 20000, balanceCents: 29950 },
+      { occurredOn: "2026-11-01", amountCents: -550, balanceCents: 9950 },
+    ];
+    expect(reconcileStatementBalance(rows)).toEqual({
+      kind: "reconciled",
+      openingCents: 10500,
+      closingCents: 29950,
+    });
+  });
+
+  it("flags a statement whose balances do not add up", () => {
+    const rows = [
+      { occurredOn: "2026-11-01", amountCents: -550, balanceCents: 9950 },
+      { occurredOn: "2026-11-02", amountCents: 20000, balanceCents: 28950 },
+    ];
+    expect(reconcileStatementBalance(rows)).toEqual({
+      kind: "mismatch",
+      openingCents: 10500,
+      closingCents: 28950,
+      expectedClosingCents: 29950,
+      differenceCents: -1000,
+    });
+  });
+
+  it("reports unavailable when a balance is missing", () => {
+    const rows = [
+      { occurredOn: "2026-11-01", amountCents: -550, balanceCents: null },
+      { occurredOn: "2026-11-02", amountCents: 20000, balanceCents: 29950 },
+    ];
+    expect(reconcileStatementBalance(rows)).toEqual({ kind: "unavailable" });
+  });
+
+  it("reports unavailable for no rows", () => {
+    expect(reconcileStatementBalance([])).toEqual({ kind: "unavailable" });
   });
 });
