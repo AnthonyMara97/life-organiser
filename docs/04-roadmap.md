@@ -190,6 +190,11 @@ land in the wrong month.
 
 ## Week 5 — Budgets
 
+> 8 Dec 2026: **complete.** Month creation, copy-last-month, per-category lines
+> with progress bars, unbudgeted spend, and child→parent roll-up (D37) are built;
+> 106 tests. The "category breakdown chart" was deferred to Week 7 (reports),
+> where the charting library is already planned.
+
 **Focus:** the feature that makes the app worth opening daily.
 
 **Build**
@@ -197,7 +202,7 @@ land in the wrong month.
 - Budget line editing per category.
 - Progress bars: allocated, spent, remaining, over-budget state.
 - Unbudgeted spend surfaced explicitly.
-- Category breakdown chart.
+- Category breakdown chart *(deferred to Week 7)*.
 
 **Learn:** derived vs stored data · aggregate queries with `groupBy` · accessible
 data visualisation (not colour alone) · why a bar chart beats a pie chart.

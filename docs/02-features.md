@@ -86,6 +86,10 @@ The core record. Everything else is derived from it.
 
 ### FIN-4 Budgets — P0
 
+> Status 8 Dec 2026: **built** — month creation, copy-last-month, per-category
+> lines with progress bars, unbudgeted spend, and child→parent roll-up (D37).
+> The category breakdown chart is deferred to Week 7 (reports).
+
 - Monthly allocation per expense category, stored in cents.
 - Actuals computed live from transactions — never stored.
 - Shows: allocated, spent, remaining, percentage, and an over-budget state.
@@ -134,12 +138,14 @@ One screen that answers "where are we this month?".
 
 ### FIN-8 CSV import — P0
 
-> Status 29 Nov 2026: **first slice built, not deployed**. The format is settled
+> Status 8 Dec 2026: **first slice + balance check built**. The format is settled
 > on CSV (D10): a CSV/QIF/PDF comparison found CSV and QIF content-identical and
 > PDF too brittle, and none provides a unique id. Built: the CSV parser (both bank
 > formats), idempotent dedupe (D31), `bankRef` account setup (D34), the
-> import/review flow with transfer suggestion, and the two-tier ledger (D35 — the
-> dashboard counts both tiers). Remaining: the balance check and the amount check.
+> import/review flow with transfer suggestion, the two-tier ledger (D35 — the
+> dashboard counts both tiers), and the balance check (D36 — each statement's
+> running balance is verified against itself, warning on a mismatch). Remaining:
+> the amount check, deferred to the edit dialog.
 > See `docs/00-status.md` and `docs/reference/csv-import-findings.md`.
 
 Upload a bank CSV from the device, turn rows into transactions, never import the

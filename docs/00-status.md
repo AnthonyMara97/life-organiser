@@ -9,21 +9,21 @@
 
 ---
 
-**POSITION:** Week 4 (the dashboard) **complete, committed, pushed and
-deployed**: month in/out/net, recent activity, the uncategorised and
-awaiting-review counts, transfer pairs, the accounts list with computed
-balances, and a shared month selector. The two-tier ledger is settled (D35) —
-the dashboard counts both tiers. The `20261129042311` migration is applied to
-`production` and the deployed app is verified.
+**POSITION:** Week 5 (budgets) **complete, committed and pushed**, and the
+FIN-8 **balance check** is built. Budgets: month creation, copy-last-month,
+per-category lines with progress bars, unbudgeted spend, and child→parent
+roll-up (D37). Import: each statement's running balance is verified against
+itself before rows are stored, warning on a mismatch (D36). 106 tests pass;
+typecheck, lint and build are clean. No schema change, so no migration.
 
 **Deployed at:** `https://life-organiser-eight.vercel.app` (auto-deploys from
 `main`; production data on the Neon `production` branch).
 
 | | |
 |---|---|
-| **Done** | Database on Neon (19 Nov) · Auth.js + allowlist (20 Nov) · `User` provisioning (21 Nov) · separate `dev` data branch (23 Nov) · app shell closed against XC-3 (23 Nov) · **deployed and signed in from a phone (23 Nov)** · **two-person allowlist test (24 Nov)** · **Phase 1 finance schema + production migration (24 Nov)** · **transactions list (24 Nov)** · **quick-add expense form (24 Nov)** · **edit/delete with a 10-second undo, soft delete (25 Nov)** · **categories with archive (25 Nov)** · **filters — account, category, status, text (25 Nov)** · **mentor review access (25 Nov)** · **Week 3 deployed to production (25 Nov)** · **six-account structure recorded + business account settled (25 Nov)** · **real-export import investigation (25 Nov)** · **import format settled on CSV (29 Nov)** · **FIN-8 first slice — parser, dedupe, accounts, review screen (29 Nov)** · **transfer detection rebuilt — hashed refs, ranked matching (1 Dec)** · **Week 4 dashboard — month in/out/net, recent activity, uncategorised count, transfer pairs, computed account balances, shared month selector (3 Dec)** · **Week 4 deployed to production — migration `20261129042311` applied and app verified (3 Dec)** |
+| **Done** | Database on Neon (19 Nov) · Auth.js + allowlist (20 Nov) · `User` provisioning (21 Nov) · separate `dev` data branch (23 Nov) · app shell closed against XC-3 (23 Nov) · **deployed and signed in from a phone (23 Nov)** · **two-person allowlist test (24 Nov)** · **Phase 1 finance schema + production migration (24 Nov)** · **transactions list (24 Nov)** · **quick-add expense form (24 Nov)** · **edit/delete with a 10-second undo, soft delete (25 Nov)** · **categories with archive (25 Nov)** · **filters — account, category, status, text (25 Nov)** · **mentor review access (25 Nov)** · **Week 3 deployed to production (25 Nov)** · **six-account structure recorded + business account settled (25 Nov)** · **real-export import investigation (25 Nov)** · **import format settled on CSV (29 Nov)** · **FIN-8 first slice — parser, dedupe, accounts, review screen (29 Nov)** · **transfer detection rebuilt — hashed refs, ranked matching (1 Dec)** · **Week 4 dashboard — month in/out/net, recent activity, uncategorised count, transfer pairs, computed account balances, shared month selector (3 Dec)** · **Week 4 deployed to production — migration `20261129042311` applied and app verified (3 Dec)** · **FIN-8 balance check — statement verified against itself, warns never blocks (8 Dec)** · **Week 5 budgets — month creation, copy-last-month, lines + progress bars, unbudgeted, roll-up (8 Dec)** |
 | **In progress** | — |
-| **Not started** | Balance + amount checks in the review · Bills (W8) · income allocation (W10) · hardening (W11) |
+| **Not started** | The amount check (deferred to the edit dialog) · Bills (W8) · income allocation (W10) · hardening (W11) |
 | **Unverified** | The quick-add form on the deployed app (production has no accounts or categories yet, so it shows the setup note) · edit/delete on the deployed app for the same reason — both were verified locally against `dev` · the ranking fix (the dev re-test predates it — re-import to confirm) |
 
 ## Awaiting decision
@@ -32,17 +32,11 @@ Each of these must be put to Anthony in the standard shape — the decision, two
 three options, a recommendation stating what it entails and why, the cost to
 reverse. Never as a bare question.
 
-1. **Balance check + amount check in the review.** FIN-8 still lacks both. The
-   amount check is deferred to the edit dialog; the balance check — reconcile the
-   statement's closing balance against the account's running balance, per
-   `docs/reference/csv-import-findings.md` §4 — is the next build item and the
-   likely next decision.
-
-   *(One-sided transfers are no longer open: they are resolved by categories —
-   including a "friend transfers" category — not by a special flag, and the edit
-   dialog already files them. The transactions list's "net" still counts transfer
-   legs, so a cross-month transfer leaves an orphaned leg in the net; that
-   cleanup is deferred to Week 10.)*
+1. **Week 7's charting library.** The category breakdown chart was deferred from
+   Week 5 to Week 7 (reports), where "charting with a React library" was already
+   planned. Choosing the library is a new dependency, so it is the next blocking
+   decision. Week 6 (PWA — deliberately light) comes first and has no blocking
+   decision of its own.
 
 ## Settled — do not re-ask, do not present as a choice
 
@@ -85,6 +79,8 @@ Full reasoning in `03-architecture.md` §12; environments in §11. Cite the ID.
 | D33 | `Account.bankRef` stores each account's own reference (last 4–5 digits, never displayed) |
 | D34 | `Account.bankRef` stores a sha256 hash of the full account number (refines D33 — the last-4 reference was ambiguous) |
 | D35 | The dashboard counts both ledger tiers (`needs_review` / `confirmed`); the unvetted slice is surfaced under "Needs attention" |
+| D36 | The import balance check verifies a statement against itself (opening balance derived, row order detected); a mismatch warns, never blocks |
+| D37 | A budget line on a parent rolls up its children's spend (one line per tree); unbudgeted spend is surfaced; the breakdown chart stays in Week 7 |
 
 **When a document and the live system disagree, the live system wins — say so and
 ask.** Neon, Google Cloud and Vercel hold state this repository cannot see. A
@@ -96,21 +92,21 @@ patch of this repo is not evidence about any of them.
   readable with Reveal Value). The value holds three addresses — Anthony, his
   wife, and his software-development mentor, who reviews the work (D29). The
   Secret type was the cause of the 24 Nov lockout — keep this one Config.
-- **The `dev` branch carries a temporary fixture:** 3 accounts, 3 budget periods
-  and 26 fictional transactions (25 fixture rows plus the quick-add test), and
-  7 categories — 6 active plus **one archived "Test sub"** created and archived
-  during the 25 Nov phone verification. Delete the whole fixture after the first
-  real data import. Production has **0** finance rows.
+- **The `dev` branch holds the 1 Dec re-test:** 6 accounts and 156 imported rows
+  (Oct–Nov 2026, all `confirmed` but uncategorised, 36 transfer legs) plus the
+  48-category tree added 8 Dec for the Week 5 demo. The rows predate the ranking
+  fix, so transfer pairs are approximate — **re-wipe before any real use.**
+  Production has **0** finance rows.
 - **`pnpm db:seed` remains deferred** until the demo household exists (XC-4); a
   second household would break `provisionUser`'s single-household rule.
 - **Production is up to date:** all three migrations are applied, including
   `20261125061937_soft_delete_transactions` (25 Nov, direct connection). The
   temporary `.env.production.local` and its config were deleted after use.
-- **Real bank exports live in `.imports/` and `/imports/`** — both gitignored,
-  never committed. `.imports/` holds the 25 Nov Westpac samples. `/imports/`
-  holds the 29 Nov three-format test set (7 accounts × CSV/QIF/PDF); only the
-  CSV directory is used for import, the QIF and PDF were compared and can be
-  deleted. Never commit any of these files.
+- **Real bank exports live in `/imports/`** — gitignored, never committed.
+  `imports/csv/` holds the 29 Nov three-format test set (7 accounts × CSV); the
+  QIF and PDF directories were compared and can be deleted. The `.imports/`
+  directory (25 Nov Westpac samples) has been removed. Never commit any of
+  these files.
 - **Production has 0 accounts and 0 categories.** Week 4 creates the six accounts
   from the structure in `docs/01-product-brief.md`.
 - **SSH / git push:** the key `~/.ssh/id_ed25519` is passphrase-protected. After a
