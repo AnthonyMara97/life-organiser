@@ -19,7 +19,7 @@ export const navItems: NavItem[] = [
   { label: "Transactions", href: "/transactions", tab: true },
   { label: "Categories", href: "/categories" },
   { label: "Import", href: "/import" },
-  { label: "Budgets", tab: true },
+  { label: "Budgets", href: "/budgets", tab: true },
   { label: "Bills", tab: true },
   { label: "Reports" },
   { label: "Settings", tab: true },
