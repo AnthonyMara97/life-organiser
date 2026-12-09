@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Offline — Life Organiser</title>
+    <meta
+      name="theme-color"
+      content="#fafafa"
+      media="(prefers-color-scheme: light)"
+    />
+    <meta
+      name="theme-color"
+      content="#0a0a0a"
+      media="(prefers-color-scheme: dark)"
+    />
+    <link rel="icon" href="/icon.svg" />
+    <style>
+      :root {
+        color-scheme: light;
+        --canvas: #fafafa;
+        --surface: #ffffff;
+        --line: #e5e5e5;
+        --ink: #171717;
+        --ink-muted: #525252;
+        --accent: #171717;
+        --on-accent: #ffffff;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          color-scheme: dark;
+          --canvas: #0a0a0a;
+          --surface: #171717;
+          --line: #2e2e2e;
+          --ink: #f5f5f5;
+          --ink-muted: #a3a3a3;
+          --accent: #f5f5f5;
+          --on-accent: #171717;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1rem;
+        padding: 1.5rem;
+        background: var(--canvas);
+        color: var(--ink);
+        font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+          Roboto, Helvetica, Arial, sans-serif;
+      }
+      h1 {
+        margin: 0;
+        font-size: 1.25rem;
+        font-weight: 600;
+        text-align: center;
+      }
+      p {
+        margin: 0;
+        max-width: 24rem;
+        font-size: 0.875rem;
+        line-height: 1.5;
+        color: var(--ink-muted);
+        text-align: center;
+      }
+      button {
+        margin-top: 0.5rem;
+        border: 0;
+        border-radius: 0.5rem;
+        padding: 0.75rem 1.25rem;
+        font-size: 0.875rem;
+        font-weight: 500;
+        cursor: pointer;
+        background: var(--accent);
+        color: var(--on-accent);
+      }
+      button:active {
+        opacity: 0.9;
+      }
+    </style>
+  </head>
+  <body>
+    <svg
+      viewBox="0 0 64 64"
+      width="72"
+      height="72"
+      role="img"
+      aria-label="Life Organiser"
+    >
+      <rect width="64" height="64" rx="14" fill="#171717" />
+      <path
+        d="M32 15.36 L51.2 29.44 L51.2 51.2 L12.8 51.2 L12.8 29.44 Z"
+        fill="#ffffff"
+      />
+      <path
+        d="M28.16 51.2 L28.16 40.96 A3.84 3.84 0 0 1 35.84 40.96 L35.84 51.2 Z"
+        fill="#171717"
+      />
+    </svg>
+    <h1>You&rsquo;re offline</h1>
+    <p>
+      Life Organiser needs a connection to read your household data. Check your
+      signal, then try again.
+    </p>
+    <button type="button" onclick="location.reload()">Try again</button>
+  </body>
+</html>
