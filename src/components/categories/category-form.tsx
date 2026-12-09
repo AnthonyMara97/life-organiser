@@ -9,7 +9,7 @@ import type { CategoryFormState } from "@/actions/categories";
 const initialState: CategoryFormState = { status: "idle" };
 
 const fieldClass =
-  "mt-1 w-full rounded-md border border-line bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "mt-1 w-full rounded-md border border-line bg-canvas px-3 py-2 text-base text-ink placeholder:text-ink-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 type ParentOption = { id: string; name: string; kind: "income" | "expense" };
 

@@ -64,7 +64,7 @@ const paginationLink =
 const paginationDisabled =
   "rounded-md border border-line px-3 py-1.5 text-xs font-medium text-ink-subtle opacity-50";
 const fieldClass =
-  "mt-1 w-full rounded-md border border-line bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "mt-1 w-full rounded-md border border-line bg-canvas px-3 py-2 text-base text-ink placeholder:text-ink-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 export default async function TransactionsPage({
   searchParams,

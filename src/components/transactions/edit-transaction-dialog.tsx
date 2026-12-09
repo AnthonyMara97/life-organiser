@@ -20,7 +20,7 @@ import type { AccountOption, CategoryOption } from "@/server/transactions";
 const initialState: TransactionFormState = { status: "idle" };
 
 const fieldClass =
-  "mt-1 w-full rounded-md border border-line bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "mt-1 w-full rounded-md border border-line bg-canvas px-3 py-2 text-base text-ink placeholder:text-ink-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 function dollars(cents: number): string {
   return (Math.abs(cents) / 100).toFixed(2);

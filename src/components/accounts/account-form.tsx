@@ -7,7 +7,7 @@ import { createAccount, type AccountFormState } from "@/actions/accounts";
 const initialState: AccountFormState = { status: "idle" };
 
 const fieldClass =
-  "mt-1 w-full rounded-md border border-line bg-canvas px-3 py-2 text-sm text-ink placeholder:text-ink-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "mt-1 w-full rounded-md border border-line bg-canvas px-3 py-2 text-base text-ink placeholder:text-ink-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 export function AccountForm() {
   const [state, formAction, pending] = useActionState(

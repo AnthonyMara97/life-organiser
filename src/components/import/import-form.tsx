@@ -9,7 +9,7 @@ import { importCsvRows } from "@/actions/import";
 type Account = { id: string; name: string };
 
 const selectClass =
-  "mt-1 w-full rounded-md border border-line bg-canvas px-3 py-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "mt-1 w-full rounded-md border border-line bg-canvas px-3 py-2 text-base text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 export function ImportForm({ accounts }: { accounts: Account[] }) {
   const router = useRouter();
