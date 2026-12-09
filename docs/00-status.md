@@ -9,22 +9,23 @@
 
 ---
 
-**POSITION:** Week 5 (budgets) **complete, committed and pushed**, and the
-FIN-8 **balance check** is built. Budgets: month creation, copy-last-month,
-per-category lines with progress bars, unbudgeted spend, and child→parent
-roll-up (D37). Import: each statement's running balance is verified against
-itself before rows are stored, warning on a mismatch (D36). 106 tests pass;
-typecheck, lint and build are clean. No schema change, so no migration.
+**POSITION:** Week 6 (mobile, PWA and polish) **complete** — the app is
+installable (manifest, icon, install prompt) and has a conservative offline
+shell (a hand-written service worker that caches the shell and immutable assets,
+never data). Every screen now has a loading skeleton and an error boundary, form
+controls are 16px so iOS stops zooming on focus, and dark mode is confirmed to
+follow the OS (D21). No new dependency, no schema change, so no migration. 106
+tests pass; typecheck, lint and build are clean.
 
 **Deployed at:** `https://life-organiser-eight.vercel.app` (auto-deploys from
 `main`; production data on the Neon `production` branch).
 
 | | |
 |---|---|
-| **Done** | Database on Neon (19 Nov) · Auth.js + allowlist (20 Nov) · `User` provisioning (21 Nov) · separate `dev` data branch (23 Nov) · app shell closed against XC-3 (23 Nov) · **deployed and signed in from a phone (23 Nov)** · **two-person allowlist test (24 Nov)** · **Phase 1 finance schema + production migration (24 Nov)** · **transactions list (24 Nov)** · **quick-add expense form (24 Nov)** · **edit/delete with a 10-second undo, soft delete (25 Nov)** · **categories with archive (25 Nov)** · **filters — account, category, status, text (25 Nov)** · **mentor review access (25 Nov)** · **Week 3 deployed to production (25 Nov)** · **six-account structure recorded + business account settled (25 Nov)** · **real-export import investigation (25 Nov)** · **import format settled on CSV (29 Nov)** · **FIN-8 first slice — parser, dedupe, accounts, review screen (29 Nov)** · **transfer detection rebuilt — hashed refs, ranked matching (1 Dec)** · **Week 4 dashboard — month in/out/net, recent activity, uncategorised count, transfer pairs, computed account balances, shared month selector (3 Dec)** · **Week 4 deployed to production — migration `20261129042311` applied and app verified (3 Dec)** · **FIN-8 balance check — statement verified against itself, warns never blocks (8 Dec)** · **Week 5 budgets — month creation, copy-last-month, lines + progress bars, unbudgeted, roll-up (8 Dec)** |
+| **Done** | Database on Neon (19 Nov) · Auth.js + allowlist (20 Nov) · `User` provisioning (21 Nov) · separate `dev` data branch (23 Nov) · app shell closed against XC-3 (23 Nov) · **deployed and signed in from a phone (23 Nov)** · **two-person allowlist test (24 Nov)** · **Phase 1 finance schema + production migration (24 Nov)** · **transactions list (24 Nov)** · **quick-add expense form (24 Nov)** · **edit/delete with a 10-second undo, soft delete (25 Nov)** · **categories with archive (25 Nov)** · **filters — account, category, status, text (25 Nov)** · **mentor review access (25 Nov)** · **Week 3 deployed to production (25 Nov)** · **six-account structure recorded + business account settled (25 Nov)** · **real-export import investigation (25 Nov)** · **import format settled on CSV (29 Nov)** · **FIN-8 first slice — parser, dedupe, accounts, review screen (29 Nov)** · **transfer detection rebuilt — hashed refs, ranked matching (1 Dec)** · **Week 4 dashboard — month in/out/net, recent activity, uncategorised count, transfer pairs, computed account balances, shared month selector (3 Dec)** · **Week 4 deployed to production — migration `20261129042311` applied and app verified (3 Dec)** · **FIN-8 balance check — statement verified against itself, warns never blocks (8 Dec)** · **Week 5 budgets — month creation, copy-last-month, lines + progress bars, unbudgeted, roll-up (8 Dec)** · **Week 6 PWA — manifest, icon, install prompt, offline shell; loading/error states on every screen; 16px form controls (9 Dec)** |
 | **In progress** | — |
-| **Not started** | The amount check (deferred to the edit dialog) · Bills (W8) · income allocation (W10) · hardening (W11) |
-| **Unverified** | The quick-add form on the deployed app (production has no accounts or categories yet, so it shows the setup note) · edit/delete on the deployed app for the same reason — both were verified locally against `dev` · the ranking fix (the dev re-test predates it — re-import to confirm) |
+| **Not started** | Reports (W7) — spend by category, trends, top merchants, the deferred breakdown chart · The amount check (deferred to the edit dialog) · Bills (W8) · income allocation (W10) · hardening (W11) |
+| **Unverified** | The quick-add form on the deployed app (production has no accounts or categories yet, so it shows the setup note) · edit/delete on the deployed app for the same reason — both were verified locally against `dev` · the ranking fix (the dev re-test predates it — re-import to confirm) · the PWA install and offline shell on a real phone (being verified now) |
 
 ## Awaiting decision
 

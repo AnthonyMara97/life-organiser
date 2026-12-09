@@ -25,8 +25,8 @@ Not user-facing features, but nothing else works without them.
 | XC-2 | **Household scoping.** Every user belongs to a household; every query is filtered by it. Established once, enforced everywhere. | P0 | TODO |
 | XC-3 | **App shell.** Sidebar on desktop, bottom tab bar on phone, dark mode, sensible typography, empty states. | P0 | DONE 23 Nov — sidebar and 390px tabs, OS-following dark mode (D21), placeholder dashboard at `/dashboard`; real empty states arrive with the first data |
 | XC-4 | **Seed data + demo mode.** A fictional household with 3 months of plausible transactions, loaded by `pnpm db:seed`. Read-only demo login for the public deployment. | P1 | TODO |
-| XC-5 | **Installable PWA.** Add-to-home-screen on both phones, app icon, splash, no browser chrome. | P1 | TODO |
-| XC-6 | **Error and loading states.** Every screen handles: loading, empty, error, forbidden. | P0 | TODO |
+| XC-5 | **Installable PWA.** Add-to-home-screen on both phones, app icon, splash, no browser chrome. | P1 | DONE 9 Dec — manifest, icon set, install prompt and a conservative offline shell (hand-written service worker, no new dependency); "splash" is iOS's own, driven by the apple-touch-icon and apple-web-app metadata |
+| XC-6 | **Error and loading states.** Every screen handles: loading, empty, error, forbidden. | P0 | DONE 9 Dec — one shared skeleton and one shared error component cover all seven screens; empty states arrived with the first data (Week 4); "forbidden" is handled by the auth gate redirecting, not a page state |
 
 ---
 

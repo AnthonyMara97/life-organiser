@@ -1,8 +1,8 @@
 # 07 — Session Handover
 
-**Last updated:** 8 December 2026, end of the Week 5 session.
-**Week 5 (budgets) and the FIN-8 balance check are complete, committed and
-pushed.** No schema change, so no migration.
+**Last updated:** 9 December 2026, end of the Week 6 session.
+**Week 6 (mobile, PWA and polish) is complete.** No schema change, so no
+migration; no new dependency.
 
 > Position lives in `docs/00-status.md`. Read that first.
 
@@ -15,37 +15,49 @@ pushed.** No schema change, so no migration.
 **Week 7's charting library.** The category breakdown chart was deferred from
 Week 5 to Week 7 (reports), where "charting with a React library" was already
 planned. Choosing the library is a new dependency, so it is the next blocking
-decision. Week 6 (PWA — deliberately light) comes first and has no blocking
-decision of its own.
+decision. It should be put to Anthony in the standard shape before any Week 7
+build.
 
-### 0.2 What landed today (8 Dec)
+### 0.2 What landed today (9 Dec)
 
-- **FIN-8 balance check (D36)** — the importer now reads the balance column and
-  verifies each statement against itself: opening balance derived from the first
-  row, row order detected (newest-first vs oldest-first), and a mismatch surfaced
-  as a warning that never blocks. Pure function + 5 tests.
-- **Week 5 budgets (D37)** — the budgets screen at `/budgets`: month creation,
-  copy-last-month, per-category lines with progress bars, an "unbudgeted" figure,
-  and child→parent roll-up. `attributeSpend` (pure) + 7 tests.
-- **106 tests** (was 94). Typecheck, lint and build all clean.
+- **Installable PWA.** `src/app/manifest.ts` (the manifest), `src/app/icon.svg`
+  plus generated PNG icons (192, 512, maskable, apple-touch-icon), the
+  apple-web-app metadata, and an install prompt (`beforeinstallprompt`) for
+  Android/Chrome. iOS installs via Share → Add to Home Screen, which the apple
+  metadata makes behave like an app. **No new dependency** — the icons come from
+  a committed generator script (`scripts/generate-icons.mjs`) built on Node's
+  built-in zlib.
+- **Offline shell.** A hand-written `public/sw.js` — network-first page loads,
+  cache-first for the immutable `/_next/static/` assets, and **never caches
+  data / API / RSC**. `public/offline.html` is the branded fallback. The worker
+  is registered by the install-prompt component.
+- **Loading and error states everywhere.** One shared skeleton
+  (`src/components/ui/loading-skeleton.tsx`) and one shared error component
+  (`route-error.tsx`) now cover all seven screens; transactions and categories
+  were refactored onto them, the other five gained them.
+- **Mobile fix.** All form controls are 16px, so iOS Safari no longer zooms into
+  a field on focus.
 
 ### 0.3 What was decided and left
 
-- **Balance check = file-internal, warn-not-block (D36).** Confirmed against the
-  real CSVs: all seven reconcile, so healthy imports are quiet; a cut-down file
-  would warn. The amount check remains deferred to the edit dialog.
-- **Roll-up (D37):** a parent's "spent" sums its children; one line per tree
-  (enforced in the action); "unbudgeted" is spend no line covers — distinct from
-  "uncategorised", which has no category. The breakdown chart stays in Week 7.
-- **Category tree** drafted and agreed (Housing→Mortgage, Utilities→Electricity/
-  Gas/Water/Internet, etc.) — applied to the dev branch for the demo, not seeded
-  (XC-4 still deferred).
+- **No new decision (the settled list stays D1–D37).** Week 6 has no blocking
+  decision of its own. Two user-visible choices were shown to Anthony rather
+  than raised as decisions: the **icon is a white house on ink**, and **"offline"
+  means the shell, not the data** — a household-scoped, database-backed app
+  cannot read real transactions offline without a much larger build, and serving
+  stale money would be worse than an honest "you're offline" page. Both are cheap
+  to change (icon = one re-run of the script; offline scope = a change to the
+  service-worker strategy).
+- **No new dependency, no schema change, no migration.**
 
 ### 0.4 What remains
 
-1. **Bills (W8), income allocation (W10), hardening (W11).**
-2. The amount check in the edit dialog (deferred, not forgotten).
-3. Re-wipe the dev branch before any real use (rows predate the ranking fix).
+1. **Week 7 — reports** (spend by category, trends, top merchants, the deferred
+   breakdown chart), gated on the charting-library decision.
+2. Bills (W8), income allocation (W10), hardening (W11).
+3. The amount check in the edit dialog (deferred, not forgotten).
+4. Re-wipe the dev branch before any real use (rows predate the ranking fix).
+5. Anthony to install the app on both phones and confirm the offline shell.
 
 ---
 
@@ -57,44 +69,43 @@ Unchanged from `AGENTS.md`.
 
 | Thing | State |
 |---|---|
-| Balance check | ✅ D36 — file-internal, direction-detected, warn-not-block |
-| Amount check | ⏳ deferred to the edit dialog |
-| Budgets | ✅ month creation, copy-last-month, lines, progress bars, unbudgeted, roll-up |
+| PWA manifest + icons + install prompt | ✅ built, awaiting on-device install |
+| Offline shell | ✅ network-first shell + branded offline page, data never cached |
+| Loading / error states | ✅ all seven screens |
+| Mobile pass | ✅ 16px controls; the shell has been mobile-first since Week 1 |
+| Dark mode | ✅ follows the OS (D21); verified no hardcoded colours remain |
 | Breakdown chart | ⏳ deferred to Week 7 |
-| Deployment | ⏳ pushed to `main` — auto-deploys; production has no finance data, so screens show empty states |
+| Deployment | ✅ pushed to `main` — auto-deploys; on-device install is the last check |
 
 ## 3. Next actions, in order
 
-1. Week 6 — PWA (manifest, icons, install prompt, offline shell; mobile pass).
-2. Week 7 — Reports (spend by category, trends, top merchants) plus the charting
-   library and the deferred breakdown chart.
+1. Install on both phones and confirm the offline shell.
+2. Week 7 — reports, opened with the charting-library decision.
 
 ## 4. The machine, as it actually is
 
-- **Dev database** (Neon `dev` branch): 6 accounts, 156 imported rows (Oct–Nov
-  2026, all `confirmed` but uncategorised, 36 transfer legs), and the 48-category
-  tree added 8 Dec. The rows predate the ranking fix — re-wipe before real use.
-- **A dev server was started** (detached, `pnpm dev`, logs at
-  `/tmp/devserver.log`) so the app could be explored at `http://localhost:3000`.
-  It dies with the WSL session; restart with `pnpm dev`.
-- **SSH / git push:** the agent runs on `/tmp/ssh-agent.sock` (started 8 Dec);
-  reload with `bash ~/unlock-ssh.sh` after a reboot (recipe in `AGENTS.md`).
+- **Dev database** (Neon `dev` branch): unchanged — 6 accounts, 156 imported
+  rows (Oct–Nov 2026, uncategorised, predate the ranking fix), 48-category tree.
+  Re-wipe before real use.
+- **SSH / git push:** the agent socket `/tmp/ssh-agent.sock` died when WSL
+  rebooted after 8 Dec; it was restarted and the key reloaded this session. The
+  key is passphrase-protected — reload with `bash ~/unlock-ssh.sh` after any
+  future reboot (recipe in `AGENTS.md`).
 - A test clone exists at `~/repos/life-organiser-optc` — safe to delete.
 
-## 5. What was actually done (8 Dec)
+## 5. What was actually done (9 Dec)
 
-- `src/lib/csv-import.ts` — parser reads the balance column (signed cents, CR/DR
-  aware); `reconcileStatementBalance` (pure, direction-aware).
-- `src/actions/import.ts` — runs the check per file, returns warnings.
-- `src/components/import/import-form.tsx` — shows warnings, links to review.
-- `src/lib/budget-maths.ts` — `attributeSpend` (roll-up + unbudgeted),
-  `budgetBarState`.
-- `src/server/budgets.ts` — `getBudgetOverview`.
-- `src/actions/budgets.ts` — create / copy / set / remove.
-- `src/lib/validation/budgets.ts` — Zod.
-- `src/app/(app)/budgets/page.tsx`, `src/components/budgets/budget-overview.tsx`.
-- `src/lib/nav.ts` — Budgets is a link.
-- `tests/csv-import.test.ts` (+5), `tests/budget-maths.test.ts` (+7).
+- `src/app/manifest.ts`, `src/app/icon.svg` — manifest + favicon mark.
+- `scripts/generate-icons.mjs` — PNG encoder (no dependency); writes
+  `public/icon-192.png`, `icon-512.png`, `icon-maskable-512.png`,
+  `apple-touch-icon.png`.
+- `public/sw.js`, `public/offline.html` — conservative offline shell.
+- `src/components/pwa/install-prompt.tsx` — install prompt + worker registration.
+- `src/app/layout.tsx` — manifest / icon / apple-web-app / theme-color metadata.
+- `src/components/ui/loading-skeleton.tsx`, `route-error.tsx` — shared states.
+- `loading.tsx` + `error.tsx` for dashboard, budgets, accounts, import,
+  import/review; transactions and categories refactored onto the shared pieces.
+- Nine form components: controls 14px → 16px.
 
 ## 6. What to read, in what order
 
@@ -103,15 +114,14 @@ Unchanged from `AGENTS.md`.
 | `docs/00-status.md` | Position, settled D1–D37, open questions |
 | `AGENTS.md` | Standing rules |
 | This file | Detail behind the status |
-| `docs/03-architecture.md` §12 | D36, D37 reasoning |
+| `docs/04-roadmap.md` | Week 6 acceptance and what Week 7 holds |
 
 ## 7. The session's architectural concept
 
-**Derive, don't store — and don't assume what the input doesn't say.** A bank CSV
-has a running-balance column but no "opening balance" field, and the two banks
-export in opposite orders; so the importer derives the opening balance from the
-first row and detects the direction rather than trusting "rows are
-chronological" — a naive "sort and sum" would have false-flagged the real
-`anth-personal` export. The budget follows the same rule from the other side:
-"spent" is summed from transactions and rolled up from children to parent, never
-stored.
+**A service worker is a network proxy that lives in the browser.** It sits
+between every request the page makes and the network, deciding per-request what
+to do. It can cache `/_next/static/` safely because those files are
+content-addressed — the hash in their name means a cached copy is always exactly
+what the page asked for — while the household's data is live and personal and
+must never be served stale. That one distinction is the whole of the offline
+shell: cache the shell, never the data.

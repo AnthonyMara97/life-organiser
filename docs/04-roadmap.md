@@ -220,6 +220,12 @@ version.
 
 ## Week 6 — Mobile, PWA, polish *(Christmas week — deliberately light)*
 
+> 9 Dec 2026: **complete.** Manifest, icon, install prompt and a conservative
+> offline shell (hand-written service worker — no new dependency); loading and
+> error states on every screen; form controls bumped to 16px so iOS stops
+> zooming on focus; dark mode confirmed to follow the OS. The on-device install
+> (the acceptance test) is Anthony's to run now.
+
 **Focus:** make it feel like an app, not a website.
 
 **Build**
