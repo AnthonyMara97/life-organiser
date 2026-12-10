@@ -68,7 +68,15 @@ export default async function DashboardPage({
           <p className="text-sm text-ink-muted">{monthLabel}</p>
         </div>
 
-        <MonthSelector month={month} getHref={monthHref} />
+        <div className="flex items-center gap-3">
+          <Link
+            href="/reports"
+            className="text-xs font-medium text-ink-muted underline-offset-4 hover:text-ink hover:underline md:hidden"
+          >
+            Reports
+          </Link>
+          <MonthSelector month={month} getHref={monthHref} />
+        </div>
       </div>
 
       <section

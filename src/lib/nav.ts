@@ -5,8 +5,8 @@
 // muted label rather than a link, so the shell never offers a dead end.
 //
 // `tab` marks the five that fit a phone tab bar at 390px. The sidebar shows
-// everything; Accounts and Reports are reached from the dashboard on a phone
-// until they have pages of their own.
+// everything; on a phone, Accounts and Reports are reached from a link on the
+// dashboard, since the tab bar is already full.
 export type NavItem = {
   label: string;
   href?: string;
@@ -21,6 +21,6 @@ export const navItems: NavItem[] = [
   { label: "Import", href: "/import" },
   { label: "Budgets", href: "/budgets", tab: true },
   { label: "Bills", tab: true },
-  { label: "Reports" },
+  { label: "Reports", href: "/reports" },
   { label: "Settings", tab: true },
 ];
