@@ -131,6 +131,11 @@ One screen that answers "where are we this month?".
 
 ### FIN-7 Reports — P1
 
+> Status 10 Dec 2026: **built** — spend by category (bar chart + ranked list,
+> doubling as the D37 breakdown chart), the six-month trend and the
+> month-over-month comparison, on Recharts. "Top merchants" is deferred until
+> FIN-13 lands a `merchant` value.
+
 - Spend by category for a month, as a chart plus a ranked list.
 - Month-over-month comparison.
 - Top merchants.
@@ -216,6 +221,38 @@ carry-over.
 - [ ] The plan never recommends spending money the household does not have.
 - [ ] Recording the plan creates balanced transfer pairs, excluded from
       income/expense totals.
+
+---
+
+### FIN-13 Merchant detection & categorisation — P1
+
+> Status 10 Dec 2026: scheduled for Week 8 (the 3-fold system). Unblocks the
+> deferred FIN-7 "top merchants" report.
+
+Turn a raw bank narrative into a named merchant, and remember how each merchant
+is categorised, so the household stops re-typing "Woolworths → Groceries" every
+month. Three folds, built as one unit:
+
+1. **Detect.** Extract a clean merchant name from the imported narrative (a
+   sibling of the existing transfer-detection classifier); a `merchant` field on
+   quick-add and edit.
+2. **Confirm.** The merchant is a suggestion shown in the review queue and edit
+   dialog — editable, never silently trusted.
+3. **Remember.** A learned merchant→category rule auto-files the next
+   occurrence, landing in `needs_review` (never auto-confirmed).
+
+*Why it matters:* the brief's core promise is "capture in seconds, categorise
+later" — the review queue exists so nothing has to be categorised perfectly at
+the moment of capture. This is the step that makes "categorise later" cheap
+instead of manual.
+
+**Acceptance criteria**
+
+- [ ] Importing a statement auto-files merchants the household has already
+      categorised once, and everything else still lands in the review queue.
+- [ ] A detected merchant can always be corrected before it is trusted.
+- [ ] A rule is household-scoped, never shared across households.
+- [ ] Auto-filing never auto-confirms: a rule is a suggestion, not certainty.
 
 ---
 

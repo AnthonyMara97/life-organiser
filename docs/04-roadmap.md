@@ -38,7 +38,7 @@ Sixteen weeks, five milestones, one vertical slice per milestone:
 
 ```
 W1        W2–3        W4–5        W6–7      W8        W9        W10       W11       W12–13
-Foundations → Data+CRUD → Insight → Polish → Bills → Import → Allocation → Hardening → Portfolio
+Foundations → Data+CRUD → Insight → Polish → Merchants → Bills → Allocation → Hardening → Portfolio
 ```
 
 Every week has the same six parts:
@@ -249,6 +249,12 @@ browser to use it.
 
 ## Week 7 — Reports *(New Year week — light)*
 
+> 10 Dec 2026: **complete.** Spend by category (bar chart + ranked list, doubling
+> as the D37 breakdown chart), the six-month trend and the month-over-month
+> comparison are built on Recharts (plain, no animations). Top merchants is
+> deferred to Week 8's merchant system — it needs a `merchant` value that nothing
+> writes yet.
+
 **Focus:** hindsight, made useful.
 
 **Build**
@@ -269,7 +275,42 @@ screen.
 
 ---
 
-## Week 8 — Bills and recurring
+## Week 8 — Merchant detection & categorisation
+
+**Focus:** stop typing "Woolworths → Groceries" every month.
+
+> 10 Dec 2026: **scheduled.** Anthony's 3-fold merchant system takes Week 8;
+> Bills moves to Week 9. It unblocks the "top merchants" report deferred from
+> Week 7, and needs a schema change (a store for learned rules) — decided at the
+> top of the week.
+
+**Build** — three folds, one unit:
+- **Detect.** Extract a clean merchant name from the imported bank narrative
+  (a sibling of the existing transfer-detection classifier), and add a
+  `merchant` field to quick-add and edit.
+- **Confirm.** Show the merchant in the review queue and edit dialog as a
+  suggestion — editable, never silently trusted.
+- **Remember.** Learn "this merchant → this category" and auto-file the next
+  occurrence, always landing in `needs_review` (never auto-confirmed).
+
+**Learn:** a learned rule is a suggestion, not certainty (why it still lands in
+review) · deterministic normalisation over fuzzy matching · a rules table vs a
+hard-coded mapping.
+
+**Done when:** importing a statement auto-files the merchants already categorised
+once, and everything else still arrives for review.
+
+**Watch out:** fuzzy matching and over-clever name normalisation. Ship exact
+normalised matches first; add a fuzzy fallback only if the data asks for it.
+
+---
+
+## Week 9 — Bills and recurring
+
+> 10 Dec 2026: **moved here from Week 8**, so Week 8 can hold the merchant
+> detection system. The original Week 9 (CSV import) was pulled forward and is
+> already complete — parser, dedupe, review, transfer detection and the balance
+> check, 29 Nov–8 Dec; its spec is `docs/02-features.md` FIN-8.
 
 **Focus:** nothing gets paid late.
 
@@ -288,42 +329,6 @@ leap years.
 **Done when:** a monthly bill due on the 31st shows the correct date in February.
 
 **Watch out:** this looks trivial and is not. Write the tests first.
-
----
-
-## Week 9 — CSV import
-
-**Focus:** the first real integration — untrusted data from outside the app.
-
-> 25 Nov 2026: real Westpac exports were analysed before the build. Two formats,
-> two date formats, opposite row orders, no unique transaction id, and transfer
-> detection that cannot be automatic — counts and conclusions in
-> `docs/reference/csv-import-findings.md`. The source format (CSV vs OFX/QIF/PDF)
-> is decided first; if OFX is available it replaces this week's parser work with a
-> structured format. The fingerprint bullet below is under review and will likely
-> become a multiset difference.
-
-**Build**
-- Upload form: `<input type="file">` accepting `.csv`, with size and type checks.
-- Hand-written CSV parser and fixtures: quoted fields, embedded commas and
-  newlines, CRLF, blank rows, a UTF-8 BOM.
-- Column mapping → preview the first 20 rows → commit.
-- Fingerprint-based duplicate detection.
-- Import history with counts, and a review queue for `needs_review` rows.
-
-**Learn:** receiving a file upload server-side · parsing untrusted input
-defensively · idempotency · why the file is parsed in memory and discarded ·
-reporting a bad row by number instead of failing the whole import.
-
-**Your turn (withdrawn 18 Nov — see the re-plan):** the fingerprint function and
-its tests. Built by the assistant instead.
-
-**Done when:** importing the same CSV twice produces zero duplicates, and every
-imported row is in the review queue.
-
-**Watch out:** CSV is deceptively loose. Encoding, quoting and line endings will
-each break a naive `split(',')`. Build the fixture set before the UI, and never
-treat the first clean file as proof the parser works.
 
 ---
 

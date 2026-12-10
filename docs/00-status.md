@@ -9,23 +9,23 @@
 
 ---
 
-**POSITION:** Week 6 (mobile, PWA and polish) **complete** — the app is
-installable (manifest, icon, install prompt) and has a conservative offline
-shell (a hand-written service worker that caches the shell and immutable assets,
-never data). Every screen now has a loading skeleton and an error boundary, form
-controls are 16px so iOS stops zooming on focus, and dark mode is confirmed to
-follow the OS (D21). No new dependency, no schema change, so no migration. 106
-tests pass; typecheck, lint and build are clean.
+**POSITION:** Week 7 (reports) **complete** — spend by category (a horizontal
+bar chart plus a ranked list, doubling as the D37 breakdown chart), a six-month
+trend and a month-over-month comparison, drawn with Recharts (D38, plain, no
+animations). "Top merchants" is deferred until the merchant system lands. Week 8
+is now **merchant detection & categorisation** (the 3-fold system); **Bills
+moves to Week 9**. No schema change, so no migration. 112 tests pass; typecheck,
+lint and build are clean.
 
 **Deployed at:** `https://life-organiser-eight.vercel.app` (auto-deploys from
 `main`; production data on the Neon `production` branch).
 
 | | |
 |---|---|
-| **Done** | Database on Neon (19 Nov) · Auth.js + allowlist (20 Nov) · `User` provisioning (21 Nov) · separate `dev` data branch (23 Nov) · app shell closed against XC-3 (23 Nov) · **deployed and signed in from a phone (23 Nov)** · **two-person allowlist test (24 Nov)** · **Phase 1 finance schema + production migration (24 Nov)** · **transactions list (24 Nov)** · **quick-add expense form (24 Nov)** · **edit/delete with a 10-second undo, soft delete (25 Nov)** · **categories with archive (25 Nov)** · **filters — account, category, status, text (25 Nov)** · **mentor review access (25 Nov)** · **Week 3 deployed to production (25 Nov)** · **six-account structure recorded + business account settled (25 Nov)** · **real-export import investigation (25 Nov)** · **import format settled on CSV (29 Nov)** · **FIN-8 first slice — parser, dedupe, accounts, review screen (29 Nov)** · **transfer detection rebuilt — hashed refs, ranked matching (1 Dec)** · **Week 4 dashboard — month in/out/net, recent activity, uncategorised count, transfer pairs, computed account balances, shared month selector (3 Dec)** · **Week 4 deployed to production — migration `20261129042311` applied and app verified (3 Dec)** · **FIN-8 balance check — statement verified against itself, warns never blocks (8 Dec)** · **Week 5 budgets — month creation, copy-last-month, lines + progress bars, unbudgeted, roll-up (8 Dec)** · **Week 6 PWA — manifest, icon, install prompt, offline shell; loading/error states on every screen; 16px form controls (9 Dec)** |
+| **Done** | Database on Neon (19 Nov) · Auth.js + allowlist (20 Nov) · `User` provisioning (21 Nov) · separate `dev` data branch (23 Nov) · app shell closed against XC-3 (23 Nov) · **deployed and signed in from a phone (23 Nov)** · **two-person allowlist test (24 Nov)** · **Phase 1 finance schema + production migration (24 Nov)** · **transactions list (24 Nov)** · **quick-add expense form (24 Nov)** · **edit/delete with a 10-second undo, soft delete (25 Nov)** · **categories with archive (25 Nov)** · **filters — account, category, status, text (25 Nov)** · **mentor review access (25 Nov)** · **Week 3 deployed to production (25 Nov)** · **six-account structure recorded + business account settled (25 Nov)** · **real-export import investigation (25 Nov)** · **import format settled on CSV (29 Nov)** · **FIN-8 first slice — parser, dedupe, accounts, review screen (29 Nov)** · **transfer detection rebuilt — hashed refs, ranked matching (1 Dec)** · **Week 4 dashboard — month in/out/net, recent activity, uncategorised count, transfer pairs, computed account balances, shared month selector (3 Dec)** · **Week 4 deployed to production — migration `20261129042311` applied and app verified (3 Dec)** · **FIN-8 balance check — statement verified against itself, warns never blocks (8 Dec)** · **Week 5 budgets — month creation, copy-last-month, lines + progress bars, unbudgeted, roll-up (8 Dec)** · **Week 6 PWA — manifest, icon, install prompt, offline shell; loading/error states on every screen; 16px form controls (9 Dec)** · **Week 7 reports — spend by category + breakdown chart, six-month trend, month-over-month; top merchants deferred to the W8 merchant system (10 Dec)** |
 | **In progress** | — |
-| **Not started** | Reports (W7) — spend by category, trends, top merchants, the deferred breakdown chart · The amount check (deferred to the edit dialog) · Bills (W8) · income allocation (W10) · hardening (W11) |
-| **Unverified** | The quick-add form on the deployed app (production has no accounts or categories yet, so it shows the setup note) · edit/delete on the deployed app for the same reason — both were verified locally against `dev` · the ranking fix (the dev re-test predates it — re-import to confirm) · the PWA install and offline shell on a real phone (being verified now) |
+| **Not started** | Merchant detection & categorisation (W8) · Bills (W9) · income allocation (W10) · hardening (W11) · The amount check (deferred to the edit dialog) · Top merchants (FIN-7 remainder, gated on the merchant system) |
+| **Unverified** | The quick-add form on the deployed app (production has no accounts or categories yet, so it shows the setup note) · edit/delete on the deployed app for the same reason — both were verified locally against `dev` · the ranking fix (the dev re-test predates it — re-import to confirm) · the PWA install and offline shell on a real phone · the reports charts against categorised data (the `dev` branch is uncategorised, so the two category charts show empty states; only the six-month trend draws) |
 
 ## Awaiting decision
 
@@ -33,11 +33,11 @@ Each of these must be put to Anthony in the standard shape — the decision, two
 three options, a recommendation stating what it entails and why, the cost to
 reverse. Never as a bare question.
 
-1. **Week 7's charting library.** The category breakdown chart was deferred from
-   Week 5 to Week 7 (reports), where "charting with a React library" was already
-   planned. Choosing the library is a new dependency, so it is the next blocking
-   decision. Week 6 (PWA — deliberately light) comes first and has no blocking
-   decision of its own.
+1. **Week 8's merchant system — the data model.** The 3-fold system (detect →
+   confirm → remember) needs a place to hold learned merchant→category rules.
+   The blocking decision is the shape of that store (a `MerchantRule` table vs.
+   inferring from history vs. a column on `Category`) and how "exact match"
+   normalisation works. Put it in the standard shape at the top of Week 8.
 
 ## Settled — do not re-ask, do not present as a choice
 
@@ -82,6 +82,7 @@ Full reasoning in `03-architecture.md` §12; environments in §11. Cite the ID.
 | D35 | The dashboard counts both ledger tiers (`needs_review` / `confirmed`); the unvetted slice is surfaced under "Needs attention" |
 | D36 | The import balance check verifies a statement against itself (opening balance derived, row order detected); a mismatch warns, never blocks |
 | D37 | A budget line on a parent rolls up its children's spend (one line per tree); unbudgeted spend is surfaced; the breakdown chart stays in Week 7 |
+| D38 | Charts are drawn with Recharts, plainly — no animations, theme colours from the app's role tokens; the category breakdown is a horizontal bar |
 
 **When a document and the live system disagree, the live system wins — say so and
 ask.** Neon, Google Cloud and Vercel hold state this repository cannot see. A
