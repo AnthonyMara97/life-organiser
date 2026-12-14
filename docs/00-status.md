@@ -14,8 +14,9 @@ bar chart plus a ranked list, doubling as the D37 breakdown chart), a six-month
 trend and a month-over-month comparison, drawn with Recharts (D38, plain, no
 animations). "Top merchants" is deferred until the merchant system lands. Week 8
 is now **merchant detection & categorisation** (the 3-fold system); **Bills
-moves to Week 9**. No schema change, so no migration. 112 tests pass; typecheck,
-lint and build are clean.
+moves to Week 9**. Week 8's design decisions are settled and recorded
+(D39–D41); the build starts next session with a `MerchantRule` table (a schema
+migration will follow). 112 tests pass; typecheck, lint and build are clean.
 
 **Deployed at:** `https://life-organiser-eight.vercel.app` (auto-deploys from
 `main`; production data on the Neon `production` branch).
@@ -33,11 +34,18 @@ Each of these must be put to Anthony in the standard shape — the decision, two
 three options, a recommendation stating what it entails and why, the cost to
 reverse. Never as a bare question.
 
-1. **Week 8's merchant system — the data model.** The 3-fold system (detect →
-   confirm → remember) needs a place to hold learned merchant→category rules.
-   The blocking decision is the shape of that store (a `MerchantRule` table vs.
-   inferring from history vs. a column on `Category`) and how "exact match"
-   normalisation works. Put it in the standard shape at the top of Week 8.
+1. *(Resolved 15 Dec — recorded as D39–D41.)* The Week 8 merchant data model
+   is settled: a `MerchantRule` table (D39), a merchant-enrichment database as
+   a fallback source (D40), and Jev for classification with an 80% gate (D41).
+
+   Two items are open but not blockers — resolve at build time:
+
+   - Which enrichment API we can actually get: **Basiq Enrich** is
+     partner-gated, so the build needs a working key or a fallback
+     card-descriptor resolver for the card-purchase rows (D40).
+   - Validate the 80% cut-off against the labelled `dev` rows before
+     trusting it — the confidence score is Jev's calibrated probability, the
+     number trained to be accurate.
 
 ## Settled — do not re-ask, do not present as a choice
 
@@ -83,6 +91,9 @@ Full reasoning in `03-architecture.md` §12; environments in §11. Cite the ID.
 | D36 | The import balance check verifies a statement against itself (opening balance derived, row order detected); a mismatch warns, never blocks |
 | D37 | A budget line on a parent rolls up its children's spend (one line per tree); unbudgeted spend is surfaced; the breakdown chart stays in Week 7 |
 | D38 | Charts are drawn with Recharts, plainly — no animations, theme colours from the app's role tokens; the category breakdown is a horizontal bar |
+| D39 | Merchant detection is the 3-fold system (detect → confirm → remember); learned merchant→category rules live in a `MerchantRule` table keyed on a normalised merchant string and auto-confirm on match |
+| D40 | A merchant-enrichment database/API is included as a fallback for unknown merchants, cached into `MerchantRule` — never the source of truth |
+| D41 | Jev (TypeSafe System One via OpenRouter) returns a confidence score and the pipeline is gated at 80% — ≥ 80% auto-confirms, below it the row stays in `needs_review` with Jev's guess pre-filled |
 
 **When a document and the live system disagree, the live system wins — say so and
 ask.** Neon, Google Cloud and Vercel hold state this repository cannot see. A
