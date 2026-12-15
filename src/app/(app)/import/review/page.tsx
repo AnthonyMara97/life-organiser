@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { ReviewScreen } from "@/components/import/review-screen";
 import { auth } from "@/lib/auth";
 import { listAccounts } from "@/server/accounts";
+import { listCategories } from "@/server/categories";
 import { listImportReview } from "@/server/import";
 
 export const metadata: Metadata = { title: "Review import — Life Organiser" };
@@ -25,9 +26,10 @@ export default async function ReviewPage({
     redirect("/import");
   }
 
-  const [rows, accounts] = await Promise.all([
+  const [rows, accounts, categories] = await Promise.all([
     listImportReview(householdId, batch),
     listAccounts(householdId),
+    listCategories(householdId),
   ]);
 
   if (rows.length === 0) {
@@ -37,6 +39,15 @@ export default async function ReviewPage({
   const activeAccounts = accounts
     .filter((account) => !account.archived)
     .map((account) => ({ id: account.id, name: account.name }));
+
+  const activeCategories = categories
+    .filter((category) => !category.archived)
+    .map((category) => ({
+      id: category.id,
+      name: category.name,
+      kind: category.kind,
+      parentName: category.parentName,
+    }));
 
   return (
     <div className="space-y-6">
@@ -49,7 +60,12 @@ export default async function ReviewPage({
         </p>
       </div>
 
-      <ReviewScreen batchId={batch} rows={rows} accounts={activeAccounts} />
+      <ReviewScreen
+        batchId={batch}
+        rows={rows}
+        accounts={activeAccounts}
+        categories={activeCategories}
+      />
     </div>
   );
 }

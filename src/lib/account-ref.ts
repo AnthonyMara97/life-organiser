@@ -18,6 +18,19 @@ export function accountNumberHash(accountNumber: string): string {
  * are 6–9 digits, so this catches them while ignoring 4-digit dates and the
  * short reference numbers the bank sprinkles into narratives.
  */
+export const ACCOUNT_NUMBER_RUN = /\d{6,}/g;
+
 export function accountNumberCandidates(text: string): string[] {
-  return text.match(/\d{6,}/g) ?? [];
+  return text.match(ACCOUNT_NUMBER_RUN) ?? [];
+}
+
+/**
+ * Masks account-number-like digit runs in a description before it leaves the
+ * app (Jev, the ABN lookup — anything external). Reuses the same run rule as
+ * `accountNumberCandidates`, so the runs the transfer matcher treats as account
+ * numbers are exactly the runs that get redacted. Short runs (4-digit store
+ * numbers, dates) are left intact.
+ */
+export function redactDescription(description: string): string {
+  return description.replace(ACCOUNT_NUMBER_RUN, (run) => "#".repeat(run.length));
 }

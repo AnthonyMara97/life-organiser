@@ -9,43 +9,44 @@
 
 ---
 
-**POSITION:** Week 7 (reports) **complete** — spend by category (a horizontal
-bar chart plus a ranked list, doubling as the D37 breakdown chart), a six-month
-trend and a month-over-month comparison, drawn with Recharts (D38, plain, no
-animations). "Top merchants" is deferred until the merchant system lands. Week 8
-is now **merchant detection & categorisation** (the 3-fold system); **Bills
-moves to Week 9**. Week 8's design decisions are settled and recorded
-(D39–D41); the build starts next session with a `MerchantRule` table (a schema
-migration will follow). 112 tests pass; typecheck, lint and build are clean.
+**POSITION:** Week 8 (merchant detection & categorisation) **built and eyeballed
+on the `dev` branch** — the `MerchantRule` table (D39), the fallback chain
+(exact rule → ABN look-up → Jev → human, D41–D42), Jev 1.14 reached through the
+OpenCode Go gateway (D43, no OpenRouter), and the 80% gate with the
+transfer-like exception (D44). The eyeball run over the 156 dev rows
+auto-confirmed 26 of 116 non-transfer rows — all correct bar one borderline
+person-payment — and left 90 in `needs_review` with Jev's guess pre-filled; the
+"TFR Westpac Bus → public transport" mis-reading was caught and fixed. **Not
+deployed to production**: the Week 8 changes and their migration wait for
+Anthony's go-ahead, then **Bills is Week 9**. 128 tests pass; typecheck, lint
+and build are clean.
 
 **Deployed at:** `https://life-organiser-eight.vercel.app` (auto-deploys from
 `main`; production data on the Neon `production` branch).
 
 | | |
 |---|---|
-| **Done** | Database on Neon (19 Nov) · Auth.js + allowlist (20 Nov) · `User` provisioning (21 Nov) · separate `dev` data branch (23 Nov) · app shell closed against XC-3 (23 Nov) · **deployed and signed in from a phone (23 Nov)** · **two-person allowlist test (24 Nov)** · **Phase 1 finance schema + production migration (24 Nov)** · **transactions list (24 Nov)** · **quick-add expense form (24 Nov)** · **edit/delete with a 10-second undo, soft delete (25 Nov)** · **categories with archive (25 Nov)** · **filters — account, category, status, text (25 Nov)** · **mentor review access (25 Nov)** · **Week 3 deployed to production (25 Nov)** · **six-account structure recorded + business account settled (25 Nov)** · **real-export import investigation (25 Nov)** · **import format settled on CSV (29 Nov)** · **FIN-8 first slice — parser, dedupe, accounts, review screen (29 Nov)** · **transfer detection rebuilt — hashed refs, ranked matching (1 Dec)** · **Week 4 dashboard — month in/out/net, recent activity, uncategorised count, transfer pairs, computed account balances, shared month selector (3 Dec)** · **Week 4 deployed to production — migration `20261129042311` applied and app verified (3 Dec)** · **FIN-8 balance check — statement verified against itself, warns never blocks (8 Dec)** · **Week 5 budgets — month creation, copy-last-month, lines + progress bars, unbudgeted, roll-up (8 Dec)** · **Week 6 PWA — manifest, icon, install prompt, offline shell; loading/error states on every screen; 16px form controls (9 Dec)** · **Week 7 reports — spend by category + breakdown chart, six-month trend, month-over-month; top merchants deferred to the W8 merchant system (10 Dec)** |
-| **In progress** | — |
-| **Not started** | Merchant detection & categorisation (W8) · Bills (W9) · income allocation (W10) · hardening (W11) · The amount check (deferred to the edit dialog) · Top merchants (FIN-7 remainder, gated on the merchant system) |
+| **Done** | Database on Neon (19 Nov) · Auth.js + allowlist (20 Nov) · `User` provisioning (21 Nov) · separate `dev` data branch (23 Nov) · app shell closed against XC-3 (23 Nov) · **deployed and signed in from a phone (23 Nov)** · **two-person allowlist test (24 Nov)** · **Phase 1 finance schema + production migration (24 Nov)** · **transactions list (24 Nov)** · **quick-add expense form (24 Nov)** · **edit/delete with a 10-second undo, soft delete (25 Nov)** · **categories with archive (25 Nov)** · **filters — account, category, status, text (25 Nov)** · **mentor review access (25 Nov)** · **Week 3 deployed to production (25 Nov)** · **six-account structure recorded + business account settled (25 Nov)** · **real-export import investigation (25 Nov)** · **import format settled on CSV (29 Nov)** · **FIN-8 first slice — parser, dedupe, accounts, review screen (29 Nov)** · **transfer detection rebuilt — hashed refs, ranked matching (1 Dec)** · **Week 4 dashboard — month in/out/net, recent activity, uncategorised count, transfer pairs, computed account balances, shared month selector (3 Dec)** · **Week 4 deployed to production — migration `20261129042311` applied and app verified (3 Dec)** · **FIN-8 balance check — statement verified against itself, warns never blocks (8 Dec)** · **Week 5 budgets — month creation, copy-last-month, lines + progress bars, unbudgeted, roll-up (8 Dec)** · **Week 6 PWA — manifest, icon, install prompt, offline shell; loading/error states on every screen; 16px form controls (9 Dec)** · **Week 7 reports — spend by category + breakdown chart, six-month trend, month-over-month; top merchants deferred to the W8 merchant system (10 Dec)** · **Week 8 merchant system — `MerchantRule` table + migration, fallback chain (rule → ABN look-up → Jev → human), Jev 1.14 via the OpenCode Go gateway (no OpenRouter), 80% gate with the transfer-like exception, review screen wired for category + merchant, eyeball run over the 156 dev rows (15 Dec)** |
+| **In progress** | Week 8 merchant system → production (built and eyeballed on `dev`; awaiting Anthony's go-ahead for the production migration + deploy) |
+| **Not started** | Bills (W9) · income allocation (W10) · hardening (W11) · The amount check (deferred to the edit dialog) · Top merchants (FIN-7 remainder, gated on the merchant system) |
 | **Unverified** | The quick-add form on the deployed app (production has no accounts or categories yet, so it shows the setup note) · edit/delete on the deployed app for the same reason — both were verified locally against `dev` · the ranking fix (the dev re-test predates it — re-import to confirm) · the PWA install and offline shell on a real phone · the reports charts against categorised data (the `dev` branch is uncategorised, so the two category charts show empty states; only the six-month trend draws) |
 
 ## Awaiting decision
 
-Each of these must be put to Anthony in the standard shape — the decision, two or
-three options, a recommendation stating what it entails and why, the cost to
-reverse. Never as a bare question.
+Nothing is awaiting a decision. The three Week 8 items left open last session
+were settled this session and recorded:
 
-1. *(Resolved 15 Dec — recorded as D39–D41.)* The Week 8 merchant data model
-   is settled: a `MerchantRule` table (D39), a merchant-enrichment database as
-   a fallback source (D40), and Jev for classification with an 80% gate (D41).
-
-   Two items are open but not blockers — resolve at build time:
-
-   - Which enrichment API we can actually get: **Basiq Enrich** is
-     partner-gated, so the build needs a working key or a fallback
-     card-descriptor resolver for the card-purchase rows (D40).
-   - Validate the 80% cut-off against the labelled `dev` rows before
-     trusting it — the confidence score is Jev's calibrated probability, the
-     number trained to be accurate.
+1. *(Resolved 15 Dec — D42.)* The enrichment source is the **ABN Lookup API**
+   (free, official registry), whose findings feed Jev rather than decide on
+   their own; a general web-search fallback is deferred unless ABN coverage
+   proves thin.
+2. *(Resolved 15 Dec — eyeballed, not measured.)* The 80% gate was eyeballed
+   over the 156 dev rows instead of measured against labels: 26 of 116
+   non-transfer rows auto-confirmed (all correct bar one borderline
+   person-payment), 90 stayed `needs_review`. The "TFR Westpac Bus → public
+   transport" mis-reading drove D44.
+3. *(Resolved 15 Dec — kept D39.)* A learned `MerchantRule` auto-confirms on
+   match, consistent with the ≥80% gate.
 
 ## Settled — do not re-ask, do not present as a choice
 
@@ -94,6 +95,9 @@ Full reasoning in `03-architecture.md` §12; environments in §11. Cite the ID.
 | D39 | Merchant detection is the 3-fold system (detect → confirm → remember); learned merchant→category rules live in a `MerchantRule` table keyed on a normalised merchant string and auto-confirm on match |
 | D40 | A merchant-enrichment database/API is included as a fallback for unknown merchants, cached into `MerchantRule` — never the source of truth |
 | D41 | Jev (TypeSafe System One via OpenRouter) returns a confidence score and the pipeline is gated at 80% — ≥ 80% auto-confirms, below it the row stays in `needs_review` with Jev's guess pre-filled |
+| D42 | The merchant-enrichment source is a fact look-up — the ABN Lookup API (free, official) — whose findings feed Jev, never decide on their own; a web-search fallback is deferred |
+| D43 | Jev is reached through the OpenCode Go subscription (same `jev-1.14`, same calibrated confidence, same 80% gate), not OpenRouter — only the transport changes |
+| D44 | Transfer-like rows (`incoming`/`outgoing`) never auto-confirm on Jev's word alone — only a human-confirmed rule match confirms them |
 
 **When a document and the live system disagree, the live system wins — say so and
 ask.** Neon, Google Cloud and Vercel hold state this repository cannot see. A
@@ -112,9 +116,21 @@ patch of this repo is not evidence about any of them.
   Production has **0** finance rows.
 - **`pnpm db:seed` remains deferred** until the demo household exists (XC-4); a
   second household would break `provisionUser`'s single-household rule.
-- **Production is up to date:** all three migrations are applied, including
+- **Production is up to date** with the three pre-Week-8 migrations, including
   `20261125061937_soft_delete_transactions` (25 Nov, direct connection). The
+  Week 8 migration `20261215102536_add_merchant_rule` is applied to **`dev`
+  only** — deploying Week 8 means applying it to `production` by hand, then
+  adding `OPENCODE_API_KEY` to Vercel, before the deploy that needs them. The
   temporary `.env.production.local` and its config were deleted after use.
+- **`OPENCODE_API_KEY` (OpenCode Go)** is in `.env.local` — Jev 1.14 runs
+  through the Go gateway (D43) and bills against the Go allowance. Production
+  needs the same key in a Vercel env var.
+- **`ABR_GUID` is not registered yet** — the ABN look-up (D42) is a graceful
+  no-op until the free ABR web-services registration emails a GUID. Until then
+  Jev alone classifies, which is exactly what the eyeball run measured.
+- **The `dev` branch now carries ~230 `AiUsage` rows** from the two eyeball
+  runs (correct usage tracking, harmless — re-wipe with the rest of `dev`
+  before real use).
 - **Real bank exports live in `/imports/`** — gitignored, never committed.
   `imports/csv/` holds the 29 Nov three-format test set (7 accounts × CSV); the
   QIF and PDF directories were compared and can be deleted. The `.imports/`

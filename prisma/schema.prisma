@@ -81,6 +81,7 @@ model Household {
   bills         Bill[]
   importBatches ImportBatch[]
   aiUsage       AiUsage[]
+  merchantRules MerchantRule[]
 }
 
 model User {
@@ -149,6 +150,7 @@ model Category {
   transactions Transaction[]
   budgetLines  BudgetLine[]
   bills        Bill[]
+  merchantRules MerchantRule[]
 
   @@index([householdId])
   @@index([parentId])
@@ -312,4 +314,30 @@ model AiUsage {
 
   @@index([householdId, createdAt])
   @@index([userId])
+}
+
+/// A learned merchant → category mapping, keyed on a normalised merchant
+/// string (D39). This is the "remember" step of detect → confirm → remember:
+/// a rule is written only when a human confirms a mapping, so a match counts as
+/// maximum confidence and auto-confirms the row under the D41 gate. The key is
+/// exact-match normalised — lowercased, trimmed, whitespace collapsed,
+/// punctuation and legal suffixes stripped — by `normaliseMerchantKey`
+/// (src/lib/merchant.ts). An enrichment/lookup answer (D40) is never stored as
+/// a rule on its own; only the human's confirmation is.
+model MerchantRule {
+  id          String    @id @default(cuid(2))
+  householdId String
+  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  // The normalised lookup key — the exact-match form of the merchant string.
+  merchantKey String
+  // The clean, human-readable merchant name shown on transactions.
+  merchant    String
+  categoryId  String
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@unique([householdId, merchantKey])
+  @@index([householdId])
+  @@index([categoryId])
 }

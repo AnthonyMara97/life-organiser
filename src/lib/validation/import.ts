@@ -21,16 +21,18 @@ export type ImportEntry = z.infer<typeof importEntrySchema>;
 /**
  * One row's decision from the review screen.
  *
- * `action` is what the human said the row is: an internal transfer to a named
- * counterparty account, an incoming payment (external income), or an outgoing
- * (external transfer/expense). `counterpartyAccountId` is required for
- * `internal`. Rows classified `ordinary` are auto-confirmed and carry no
- * decision.
+ * `action` is what the human said the row is: `internal` links two transfer
+ * legs to a named counterparty account (no category, D32); `categorised`
+ * files it as ordinary income/expense under a category and, because the human
+ * confirmed it, writes the merchant rule (the "remember" step, D39).
+ * `counterpartyAccountId` is required for `internal`, `categoryId` for
+ * `categorised`.
  */
 export const reviewDecisionSchema = z.object({
   id: z.string().min(1, "Choose a transaction"),
-  action: z.enum(["internal", "incoming", "outgoing"]),
+  action: z.enum(["internal", "categorised"]),
   counterpartyAccountId: z.string().min(1, "Choose the other account").optional(),
+  categoryId: z.string().min(1, "Choose a category").optional(),
 });
 
 export const reviewDecisionsSchema = z.array(reviewDecisionSchema).max(500);

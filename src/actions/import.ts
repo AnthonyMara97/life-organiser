@@ -8,6 +8,7 @@ import { parseBankCsv, reconcileStatementBalance } from "@/lib/csv-import";
 import { isoDay } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { transactionFingerprint } from "@/lib/fingerprint";
+import { normaliseMerchantKey } from "@/lib/merchant";
 import { formatCents } from "@/lib/money";
 import {
   importEntriesSchema,
@@ -15,10 +16,12 @@ import {
   type ImportEntry,
 } from "@/lib/validation/import";
 import {
+  classifyImportBatch,
   findTransferCounterpart,
   insertImportedRows,
   type ImportRow,
 } from "@/server/import";
+import { upsertMerchantRule } from "@/server/merchants";
 
 export type ImportActionResult = {
   ok: boolean;
@@ -26,6 +29,10 @@ export type ImportActionResult = {
   importedCount?: number;
   skippedCount?: number;
   batchId?: string;
+  /** Rows the merchant chain auto-confirmed (rule match or ≥ 80%). */
+  autoConfirmedCount?: number;
+  /** Rows left in `needs_review` for the review screen. */
+  needsReviewCount?: number;
   /** One per file whose running balance does not reconcile (never blocks). */
   warnings?: string[];
 };
@@ -35,6 +42,7 @@ export type ReviewOutcome = {
   message?: string;
   linkedCount?: number;
   oneSidedCount?: number;
+  categorisedCount?: number;
 };
 
 /**
@@ -43,8 +51,9 @@ export type ReviewOutcome = {
  * The client reads each file and sends its text with the account it belongs to.
  * The server parses every file, computes a fingerprint per row, and inserts the
  * multiset difference (D31) so a repeated or overlapping export is a no-op.
- * Rows land as `needs_review` with no category; the review screen resolves the
- * transfers.
+ * Rows land as `needs_review`, then the merchant chain runs over them: an exact
+ * rule match or a Jev confidence ≥ 80% auto-confirms, everything else stays in
+ * `needs_review` with the guess pre-filled for the review screen.
  */
 export async function importCsvRows(
   entries: ImportEntry[],
@@ -121,6 +130,18 @@ export async function importCsvRows(
 
   const result = await insertImportedRows(householdId, userId, fileName, rows);
 
+  let autoConfirmedCount = 0;
+  let needsReviewCount = 0;
+  if (result.importedCount > 0) {
+    const classification = await classifyImportBatch(
+      householdId,
+      userId,
+      result.batchId,
+    );
+    autoConfirmedCount = classification.autoConfirmedCount;
+    needsReviewCount = classification.needsReviewCount;
+  }
+
   revalidatePath("/transactions");
   revalidatePath("/import");
   return {
@@ -128,6 +149,8 @@ export async function importCsvRows(
     importedCount: result.importedCount,
     skippedCount: result.skippedCount,
     batchId: result.batchId,
+    autoConfirmedCount,
+    needsReviewCount,
     warnings,
   };
 }
@@ -135,13 +158,12 @@ export async function importCsvRows(
 /**
  * Applies the review decisions for one import.
  *
- * Internal transfers are linked first: the row and its matched leg get a shared
- * `transferGroupId` and both become `confirmed` with no category (D32). Rows the
- * reviewer marked `incoming` or `outgoing` (one-sided) are confirmed as ordinary
- * income/expense, and every row without a decision — the auto-confirmed
- * `ordinary` rows — is confirmed too. The counterpart leg must be in the same
- * batch and still unlinked — a transfer is never paired on amount and date
- * alone.
+ * `internal` decisions link two transfer legs under a shared `transferGroupId`
+ * and confirm both with no category (D32); a leg whose counterpart is missing
+ * is confirmed one-sided. `categorised` decisions set the category and confirm
+ * the row, then write the human-confirmed merchant → category mapping into
+ * `MerchantRule` (the "remember" step, D39) — only a human confirmation becomes
+ * a rule, never a bare Jev guess.
  */
 export async function finishImportReview(
   batchId: string,
@@ -175,72 +197,94 @@ export async function finishImportReview(
       amountCents: true,
       occurredOn: true,
       importBatchId: true,
+      merchant: true,
     },
   });
 
-  const decisionById = new Map(parsed.data.map((decision) => [decision.id, decision]));
+  const decisionById = new Map(
+    parsed.data.map((decision) => [decision.id, decision]),
+  );
 
-  const linkedRowIds = new Set<string>();
+  const handledRowIds = new Set<string>();
   let linkedCount = 0;
   let oneSidedCount = 0;
+  let categorisedCount = 0;
 
+  // 1. Internal transfers — link the two legs.
   for (const row of rows) {
     const decision = decisionById.get(row.id);
-    if (
-      !decision ||
-      decision.action !== "internal" ||
-      !decision.counterpartyAccountId
-    ) {
-      continue;
-    }
-    if (linkedRowIds.has(row.id)) {
-      continue;
-    }
+    if (!decision || decision.action !== "internal") continue;
+    if (handledRowIds.has(row.id)) continue;
 
-    const counterpartId = await findTransferCounterpart(
-      householdId,
-      {
-        id: row.id,
-        accountId: row.accountId,
-        amountCents: row.amountCents,
-        occurredOn: isoDay(row.occurredOn),
-        importBatchId: row.importBatchId,
-      },
-      decision.counterpartyAccountId,
-    );
+    const counterpartId = decision.counterpartyAccountId
+      ? await findTransferCounterpart(
+          householdId,
+          {
+            id: row.id,
+            accountId: row.accountId,
+            amountCents: row.amountCents,
+            occurredOn: isoDay(row.occurredOn),
+            importBatchId: row.importBatchId,
+          },
+          decision.counterpartyAccountId,
+        )
+      : null;
 
-    if (!counterpartId) {
-      // The counterpart leg isn't in this import — the money went to an account
-      // we don't track (business, a second account) or it's an external payment
-      // re-classified as internal. Keep the row as a one-sided (uncategorised)
-      // entry rather than failing the whole review.
+    if (counterpartId) {
+      const groupId = randomUUID();
+      await db.transaction.updateMany({
+        where: { id: { in: [row.id, counterpartId] }, householdId, deletedAt: null },
+        data: { transferGroupId: groupId, categoryId: null, status: "confirmed" },
+      });
+      handledRowIds.add(row.id);
+      handledRowIds.add(counterpartId);
+      linkedCount += 1;
+    } else {
+      // One-sided: the counterpart is not in this import — confirm it as a
+      // transfer with no category rather than failing the whole review.
+      await db.transaction.update({
+        where: { id: row.id },
+        data: { transferGroupId: null, categoryId: null, status: "confirmed" },
+      });
+      handledRowIds.add(row.id);
       oneSidedCount += 1;
-      continue;
     }
-
-    const groupId = randomUUID();
-    await db.transaction.updateMany({
-      where: { id: { in: [row.id, counterpartId] }, householdId, deletedAt: null },
-      data: { transferGroupId: groupId, categoryId: null, status: "confirmed" },
-    });
-
-    linkedRowIds.add(row.id);
-    linkedRowIds.add(counterpartId);
-    linkedCount += 1;
   }
 
-  const toConfirm = rows
-    .filter((row) => !linkedRowIds.has(row.id))
-    .map((row) => row.id);
+  // 2. Categorised rows — set the category, confirm, and remember.
+  for (const row of rows) {
+    if (handledRowIds.has(row.id)) continue;
+    const decision = decisionById.get(row.id);
+    if (!decision || decision.action !== "categorised" || !decision.categoryId) {
+      continue;
+    }
 
-  if (toConfirm.length > 0) {
-    await db.transaction.updateMany({
-      where: { id: { in: toConfirm }, householdId, deletedAt: null },
-      data: { status: "confirmed" },
+    await db.transaction.update({
+      where: { id: row.id },
+      data: {
+        categoryId: decision.categoryId,
+        transferGroupId: null,
+        status: "confirmed",
+      },
     });
+
+    if (row.merchant) {
+      const merchantKey = normaliseMerchantKey(row.merchant);
+      if (merchantKey) {
+        await upsertMerchantRule({
+          householdId,
+          merchant: row.merchant,
+          merchantKey,
+          categoryId: decision.categoryId,
+        });
+      }
+    }
+
+    handledRowIds.add(row.id);
+    categorisedCount += 1;
   }
 
   revalidatePath("/transactions");
   revalidatePath("/import");
-  return { ok: true, linkedCount, oneSidedCount };
+  return { ok: true, linkedCount, oneSidedCount, categorisedCount };
 }

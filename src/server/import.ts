@@ -7,6 +7,12 @@ import {
   type Classification,
   type RowRef,
 } from "@/lib/transfer-detection";
+import {
+  classifyMerchant,
+  CONFIRMATION_THRESHOLD,
+  listMerchantRules,
+  type CategoryChoice,
+} from "@/server/merchants";
 
 /**
  * The import pipeline, server side.
@@ -14,7 +20,8 @@ import {
  * Parsing (src/lib/csv-import.ts) and transfer classification
  * (src/lib/transfer-detection.ts) are pure and tested. What lives here is the
  * part that touches the database: multiset-difference dedupe, creating the
- * `needs_review` rows and their `ImportBatch`, and assembling the review view.
+ * `needs_review` rows and their `ImportBatch`, running the merchant chain over
+ * them (D39–D42), and assembling the review view.
  */
 
 export type ImportRow = {
@@ -115,6 +122,187 @@ export async function insertImportedRows(
   };
 }
 
+/** Runs `fn` over `items` with at most `limit` invocations in flight. */
+async function mapConcurrent<T, R>(
+  items: T[],
+  limit: number,
+  fn: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let index = 0;
+  const workers = Array.from(
+    { length: Math.min(limit, items.length) },
+    async () => {
+      while (index < items.length) {
+        const i = index;
+        index += 1;
+        results[i] = await fn(items[i]);
+      }
+    },
+  );
+  await Promise.all(workers);
+  return results;
+}
+
+export type ClassifyResult = {
+  /** Rows the chain auto-confirmed (exact rule match or ≥ the 80% gate). */
+  autoConfirmedCount: number;
+  /** Rows left in `needs_review` with Jev's guess pre-filled. */
+  needsReviewCount: number;
+  /** Transfer legs (paired by the review screen, never categorised). */
+  transferCount: number;
+  /** Rows where Jev/look-up failed — left for the human, no guess. */
+  failedCount: number;
+};
+
+/**
+ * Runs the merchant chain over every row of one import and updates each row in
+ * place: an exact rule match or a Jev confidence ≥ 80% auto-confirms (sets the
+ * merchant + category and marks it `confirmed`); anything below stays
+ * `needs_review` with the guess pre-filled. Internal-transfer legs are left
+ * untouched for the review screen to pair (D32 — a transfer leg has no
+ * category).
+ */
+export async function classifyImportBatch(
+  householdId: string,
+  userId: string,
+  batchId: string,
+): Promise<ClassifyResult> {
+  const [rows, accounts, users, categories, rules] = await Promise.all([
+    db.transaction.findMany({
+      where: { householdId, importBatchId: batchId, deletedAt: null },
+      select: {
+        id: true,
+        accountId: true,
+        description: true,
+        amountCents: true,
+        occurredOn: true,
+      },
+    }),
+    db.account.findMany({
+      where: { householdId },
+      select: { id: true, name: true, bankRef: true },
+    }),
+    db.user.findMany({
+      where: { householdId },
+      select: { name: true },
+    }),
+    db.category.findMany({
+      where: { householdId, archivedAt: null },
+      select: {
+        id: true,
+        name: true,
+        kind: true,
+        parent: { select: { name: true } },
+      },
+    }),
+    listMerchantRules(householdId),
+  ]);
+
+  const accountRefs: AccountRef[] = accounts.map((account) => ({
+    id: account.id,
+    name: account.name,
+    bankRef: account.bankRef,
+  }));
+  const categoryChoices: CategoryChoice[] = categories.map((category) => ({
+    id: category.id,
+    name: category.name,
+    kind: category.kind,
+    parentName: category.parent?.name ?? null,
+  }));
+  const knownMerchants = rules.map(
+    (rule) => `${rule.merchant} → ${rule.categoryName}`,
+  );
+  const memberSurnames = users
+    .map((user) => (user.name ?? "").trim().split(/\s+/).pop() ?? "")
+    .map((surname) => surname.toLowerCase())
+    .filter((surname) => surname.length >= 3);
+
+  const batchRows: RowRef[] = rows.map((row) => ({
+    accountId: row.accountId,
+    description: row.description,
+    amountCents: row.amountCents,
+    occurredOn: isoDay(row.occurredOn),
+  }));
+
+  let autoConfirmedCount = 0;
+  let needsReviewCount = 0;
+  let transferCount = 0;
+  let failedCount = 0;
+
+  const updates = await mapConcurrent(rows, 8, async (row) => {
+    const classification = classifyImportedRow(
+      {
+        accountId: row.accountId,
+        description: row.description,
+        amountCents: row.amountCents,
+        occurredOn: isoDay(row.occurredOn),
+      },
+      accountRefs,
+      batchRows,
+      memberSurnames,
+    );
+
+    if (classification.kind === "internal") {
+      transferCount += 1;
+      return null;
+    }
+
+    try {
+      const resolution = await classifyMerchant(
+        { householdId, userId },
+        { description: row.description, amountCents: row.amountCents },
+        categoryChoices,
+        knownMerchants,
+      );
+      // A transfer-like row (money-movement rails with no counterpart found)
+      // is never auto-confirmed on Jev's word alone: "TFR"/"auto payment"
+      // markers name the rails, not a merchant, and Jev reads "Westpac Bus" as
+      // a bus fare. Only a human-confirmed rule match auto-confirms those;
+      // otherwise they wait for the review screen.
+      const confirmed =
+        resolution.source === "rule" ||
+        (classification.kind === "ordinary" &&
+          resolution.confidence >= CONFIRMATION_THRESHOLD);
+      if (confirmed) autoConfirmedCount += 1;
+      else needsReviewCount += 1;
+      return {
+        id: row.id,
+        merchant: resolution.merchant,
+        categoryId: resolution.categoryId,
+        status: confirmed ? ("confirmed" as const) : ("needs_review" as const),
+      };
+    } catch {
+      failedCount += 1;
+      return {
+        id: row.id,
+        merchant: null,
+        categoryId: null,
+        status: "needs_review" as const,
+      };
+    }
+  });
+
+  for (const update of updates) {
+    if (!update) continue;
+    await db.transaction.update({
+      where: { id: update.id },
+      data: {
+        merchant: update.merchant,
+        categoryId: update.categoryId,
+        status: update.status,
+      },
+    });
+  }
+
+  return {
+    autoConfirmedCount,
+    needsReviewCount,
+    transferCount,
+    failedCount,
+  };
+}
+
 export type ReviewRow = {
   id: string;
   occurredOn: string;
@@ -123,12 +311,19 @@ export type ReviewRow = {
   accountId: string;
   accountName: string;
   classification: Classification;
+  status: "needs_review" | "confirmed";
+  /** The merchant the chain settled on (guess, pre-filled for review). */
+  merchant: string | null;
+  /** The category the chain settled on (guess, pre-filled for review). */
+  categoryId: string | null;
+  categoryName: string | null;
 };
 
 /**
  * The rows of one import, each classified against the whole batch and the
  * household's accounts. The classification is recomputed from the stored
- * description — it is never persisted, so a reload derives it fresh.
+ * description — it is never persisted, so a reload derives it fresh. The
+ * merchant + category are the guesses the import chain wrote to each row.
  */
 export async function listImportReview(
   householdId: string,
@@ -144,7 +339,11 @@ export async function listImportReview(
         description: true,
         amountCents: true,
         accountId: true,
+        merchant: true,
+        categoryId: true,
+        status: true,
         account: { select: { name: true } },
+        category: { select: { name: true } },
       },
     }),
     db.account.findMany({
@@ -195,6 +394,10 @@ export async function listImportReview(
       batchRows,
       memberSurnames,
     ),
+    status: row.status,
+    merchant: row.merchant,
+    categoryId: row.categoryId,
+    categoryName: row.category?.name ?? null,
   }));
 }
 

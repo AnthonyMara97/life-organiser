@@ -10,11 +10,18 @@ import { formatCents } from "@/lib/money";
 import type { ReviewRow } from "@/server/import";
 
 type Account = { id: string; name: string };
-type Action = "internal" | "incoming" | "outgoing";
+type CategoryOption = {
+  id: string;
+  name: string;
+  kind: "income" | "expense";
+  parentName: string | null;
+};
+type Action = "internal" | "categorised";
 
 type RowState = {
   action: Action;
   counterpartyAccountId: string;
+  categoryId: string;
   reviewed: boolean;
 };
 
@@ -22,35 +29,45 @@ const selectClass =
   "mt-1 w-full rounded-md border border-line bg-canvas px-3 py-2 text-base text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 function suggestedState(row: ReviewRow): RowState {
-  const classification = row.classification;
-  if (classification.kind === "internal") {
+  if (row.classification.kind === "internal") {
     return {
       action: "internal",
-      counterpartyAccountId: classification.counterpartyAccountId,
+      counterpartyAccountId: row.classification.counterpartyAccountId,
+      categoryId: "",
       reviewed: false,
     };
   }
-  if (classification.kind === "incoming") {
-    return { action: "incoming", counterpartyAccountId: "", reviewed: false };
-  }
-  return { action: "outgoing", counterpartyAccountId: "", reviewed: false };
+  return {
+    action: "categorised",
+    counterpartyAccountId: "",
+    categoryId: row.categoryId ?? "",
+    reviewed: false,
+  };
+}
+
+function categoryLabel(category: CategoryOption): string {
+  return category.parentName
+    ? `${category.name} (${category.parentName})`
+    : category.name;
 }
 
 export function ReviewScreen({
   batchId,
   rows,
   accounts,
+  categories,
 }: {
   batchId: string;
   rows: ReviewRow[];
   accounts: Account[];
+  categories: CategoryOption[];
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [state, setState] = useState<Record<string, RowState>>(() => {
     const initial: Record<string, RowState> = {};
     for (const row of rows) {
-      if (row.classification.kind !== "ordinary") {
+      if (row.status === "needs_review") {
         initial[row.id] = suggestedState(row);
       }
     }
@@ -58,15 +75,17 @@ export function ReviewScreen({
   });
   const [error, setError] = useState<string | null>(null);
 
-  const candidates = rows.filter((row) => row.classification.kind !== "ordinary");
-  const ordinary = rows.filter((row) => row.classification.kind === "ordinary");
+  const pending = rows.filter((row) => row.status === "needs_review");
+  const autoConfirmed = rows.filter((row) => row.status === "confirmed");
 
-  const canFinish = candidates.every((row) => {
+  const incomeCategories = categories.filter((category) => category.kind === "income");
+  const expenseCategories = categories.filter((category) => category.kind === "expense");
+
+  const canFinish = pending.every((row) => {
     const current = state[row.id];
-    return (
-      current?.reviewed &&
-      (current.action !== "internal" || current.counterpartyAccountId !== "")
-    );
+    if (!current?.reviewed) return false;
+    if (current.action === "internal") return current.counterpartyAccountId !== "";
+    return current.categoryId !== "";
   });
 
   const update = (id: string, patch: Partial<RowState>) =>
@@ -76,7 +95,7 @@ export function ReviewScreen({
     }));
 
   const handleFinish = () => {
-    const decisions = candidates.map((row) => {
+    const decisions = pending.map((row) => {
       const current = state[row.id];
       return {
         id: row.id,
@@ -85,21 +104,27 @@ export function ReviewScreen({
           current.action === "internal"
             ? current.counterpartyAccountId
             : undefined,
+        categoryId:
+          current.action === "categorised" ? current.categoryId : undefined,
       };
     });
 
     startTransition(async () => {
       const result = await finishImportReview(batchId, decisions);
       if (result.ok) {
-        if (result.oneSidedCount) {
-          toast.success("Import confirmed", {
-            description: `${result.linkedCount ?? 0} transfer${
-              result.linkedCount === 1 ? "" : "s"
-            } linked · ${result.oneSidedCount} left one-sided`,
-          });
-        } else {
-          toast.success("Import confirmed");
+        const parts: string[] = [];
+        if (result.linkedCount) {
+          parts.push(
+            `${result.linkedCount} transfer${result.linkedCount === 1 ? "" : "s"} linked`,
+          );
         }
+        if (result.categorisedCount) {
+          parts.push(`${result.categorisedCount} categorised`);
+        }
+        if (result.oneSidedCount) {
+          parts.push(`${result.oneSidedCount} left one-sided`);
+        }
+        toast.success("Import confirmed", { description: parts.join(" · ") });
         router.push("/transactions");
       } else {
         setError(result.message ?? "Could not finish the review.");
@@ -110,15 +135,16 @@ export function ReviewScreen({
   return (
     <div className="space-y-4">
       <p className="text-xs text-ink-muted">
-        {candidates.length} transaction{candidates.length === 1 ? "" : "s"} need
-        your confirmation · {ordinary.length} auto-confirmed as ordinary.
+        {pending.length} transaction{pending.length === 1 ? "" : "s"} need
+        your confirmation · {autoConfirmed.length} auto-confirmed by the
+        merchant system.
       </p>
 
       <ul className="space-y-3">
-        {candidates.map((row) => {
+        {pending.map((row) => {
           const current = state[row.id];
           const classification = row.classification;
-          const isGuessed =
+          const isGuessedTransfer =
             classification.kind === "internal" &&
             classification.confidence !== "high";
 
@@ -132,6 +158,7 @@ export function ReviewScreen({
                   <p className="text-sm text-ink">{row.description}</p>
                   <p className="mt-0.5 text-xs text-ink-muted">
                     {formatDayLabel(row.occurredOn)} · {row.accountName}
+                    {row.merchant ? ` · ${row.merchant}` : ""}
                   </p>
                 </div>
                 <span
@@ -153,13 +180,41 @@ export function ReviewScreen({
                     }
                     className={selectClass}
                   >
+                    <option value="categorised">An income or expense</option>
                     <option value="internal">An internal transfer</option>
-                    <option value="incoming">An incoming payment</option>
-                    <option value="outgoing">An external transfer</option>
                   </select>
                 </label>
 
-                {current.action === "internal" ? (
+                {current.action === "categorised" ? (
+                  <label className="block text-xs font-medium text-ink-muted">
+                    Category
+                    <select
+                      value={current.categoryId}
+                      onChange={(event) =>
+                        update(row.id, { categoryId: event.target.value })
+                      }
+                      className={selectClass}
+                    >
+                      <option value="" disabled>
+                        Choose a category
+                      </option>
+                      <optgroup label="Income">
+                        {incomeCategories.map((category) => (
+                          <option key={category.id} value={category.id}>
+                            {categoryLabel(category)}
+                          </option>
+                        ))}
+                      </optgroup>
+                      <optgroup label="Expenses">
+                        {expenseCategories.map((category) => (
+                          <option key={category.id} value={category.id}>
+                            {categoryLabel(category)}
+                          </option>
+                        ))}
+                      </optgroup>
+                    </select>
+                  </label>
+                ) : (
                   <label className="block text-xs font-medium text-ink-muted">
                     To or from account
                     <select
@@ -183,11 +238,17 @@ export function ReviewScreen({
                         ))}
                     </select>
                   </label>
-                ) : null}
+                )}
 
-                {isGuessed ? (
+                {isGuessedTransfer ? (
                   <p className="text-xs text-ink-muted sm:col-span-2">
                     Guessed from a matching amount and date — check the account.
+                  </p>
+                ) : null}
+
+                {current.action === "categorised" && row.categoryName ? (
+                  <p className="text-xs text-ink-muted sm:col-span-2">
+                    Suggested: {row.categoryName}
                   </p>
                 ) : null}
 
@@ -208,14 +269,15 @@ export function ReviewScreen({
         })}
       </ul>
 
-      {ordinary.length > 0 ? (
+      {autoConfirmed.length > 0 ? (
         <details className="rounded-lg border border-dashed border-line bg-surface px-4 py-3">
           <summary className="cursor-pointer text-sm text-ink-muted">
-            {ordinary.length} auto-confirmed transaction
-            {ordinary.length === 1 ? "" : "s"} — not transfers
+            {autoConfirmed.length} auto-confirmed transaction
+            {autoConfirmed.length === 1 ? "" : "s"} — matched a rule or passed
+            the 80% gate
           </summary>
           <ul className="mt-3 space-y-2">
-            {ordinary.map((row) => (
+            {autoConfirmed.map((row) => (
               <li
                 key={row.id}
                 className="flex items-start justify-between gap-2 text-sm"
@@ -224,6 +286,7 @@ export function ReviewScreen({
                   <span className="text-ink">{row.description}</span>
                   <span className="ml-2 text-xs text-ink-muted">
                     {formatDayLabel(row.occurredOn)} · {row.accountName}
+                    {row.categoryName ? ` · ${row.categoryName}` : ""}
                   </span>
                 </span>
                 <span
