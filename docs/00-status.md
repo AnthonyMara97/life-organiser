@@ -126,8 +126,9 @@ patch of this repo is not evidence about any of them.
   through the Go gateway (D43) and bills against the Go allowance. Production
   needs the same key in a Vercel env var.
 - **`ABR_GUID` is not registered yet** — the ABN look-up (D42) is a graceful
-  no-op until the free ABR web-services registration emails a GUID. Until then
-  Jev alone classifies, which is exactly what the eyeball run measured.
+  no-op until the free ABR web-services registration emails a GUID (deferred
+  15 Dec — the ABR website was down for maintenance). Until then Jev alone
+  classifies, which is exactly what the eyeball run measured.
 - **The `dev` branch now carries ~230 `AiUsage` rows** from the two eyeball
   runs (correct usage tracking, harmless — re-wipe with the rest of `dev`
   before real use).
