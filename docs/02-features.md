@@ -226,8 +226,10 @@ carry-over.
 
 ### FIN-13 Merchant detection & categorisation — P1
 
-> Status 10 Dec 2026: scheduled for Week 8 (the 3-fold system). Unblocks the
-> deferred FIN-7 "top merchants" report.
+> Status 15 Dec 2026: **built** (D39–D44) — a `MerchantRule` table, the
+> rule → ABN look-up → Jev → human chain, Jev 1.14 via OpenCode Go, and the 80%
+> gate. A learned rule auto-confirms on match (D39); transfer-like rows never
+> auto-confirm on Jev alone (D44). Unblocks FIN-7 "top merchants".
 
 Turn a raw bank narrative into a named merchant, and remember how each merchant
 is categorised, so the household stops re-typing "Woolworths → Groceries" every
@@ -239,7 +241,8 @@ month. Three folds, built as one unit:
 2. **Confirm.** The merchant is a suggestion shown in the review queue and edit
    dialog — editable, never silently trusted.
 3. **Remember.** A learned merchant→category rule auto-files the next
-   occurrence, landing in `needs_review` (never auto-confirmed).
+   occurrence — it is a human-confirmed mapping, so it auto-confirms on match
+   (D39).
 
 *Why it matters:* the brief's core promise is "capture in seconds, categorise
 later" — the review queue exists so nothing has to be categorised perfectly at
