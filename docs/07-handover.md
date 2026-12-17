@@ -1,8 +1,8 @@
 # 07 — Session Handover
 
-**Last updated:** 15 December 2026, end of the Week 8 session.
-**Week 8 (merchant detection & categorisation) is built and eyeballed on `dev`.**
-Next: push, then deploy Week 8 to production on Anthony's go-ahead, then **Bills (Week 9)**.
+**Last updated:** 17 December 2026, end of the production-deploy session.
+**Week 8 (merchant detection & categorisation) is now deployed to production.**
+Next: **Bills (Week 9)** — two open FIN-6 decisions are recorded in §0.4.
 
 > Position lives in `docs/00-status.md`. Read that first.
 
@@ -10,21 +10,17 @@ Next: push, then deploy Week 8 to production on Anthony's go-ahead, then **Bills
 
 ## 0. Start here
 
-### 0.1 The next blocking actions (not decisions)
+### 0.1 The next blocking actions
 
-Week 8 is *built*, so the next session opens with three actions, not a design
-decision:
+Week 8 is **deployed to production** (17 Dec): migration applied, key added to
+Vercel, `main` pushed. The next session opens with:
 
-1. **Push the local commits.** Two commits are ahead of `origin/main` (the
-   build `8066944` and the env docs). See §4 — the push needs the SSH agent
-   socket explicitly set, or it hangs on the passphrase prompt.
-2. **Deploy Week 8 to production** — only on Anthony's go-ahead: apply the
-   migration `20261215102536_add_merchant_rule` to the Neon `production` branch
-   by hand, add `OPENCODE_API_KEY` to Vercel, then push `main` (auto-deploys).
-3. **Register the free ABR GUID** for the ABN look-up (D42). Deferred 15 Dec —
-   the ABR website was **down for maintenance**. Until the GUID is in `.env.local`
-   the ABN look-up is a graceful no-op and Jev alone classifies (which is what
-   the eyeball run measured, so nothing is broken).
+1. **Bills (Week 9, FIN-6)** — build it, plus the small FIN-13 slice (merchant
+   input on quick-add and the edit dialog, still missing).
+2. **Register the ABR GUID** once the suspension lifts — the registration page
+   says "check back in a few days" (17 Dec). Until then the ABN look-up is a
+   graceful no-op and Jev alone classifies (which is what the eyeball run
+   measured).
 
 ### 0.2 What landed today (15 Dec)
 
@@ -54,16 +50,29 @@ decision:
 - **D44** — transfer-like rows never auto-confirm on Jev alone (caught the
   "TFR Westpac Bus → public transport" mis-reading in the eyeball run).
 - **D39 kept** — a learned rule auto-confirms on match.
+- **17 Dec** — kept D42: the ABN look-up stays on the ABR GUID. The self-hosted
+  alternative (loading the ABN bulk extract into Neon) was considered and set
+  aside — registration is only temporarily suspended, and a full national table
+  would need a paid Neon tier for a fallback hint.
 
-### 0.4 What remains
+### 0.4 What remains + the two open FIN-6 decisions
 
-1. Push the local commits (see §4 for the SSH gotcha).
-2. Deploy Week 8 to production (Anthony's go-ahead + the three steps in §0.1).
-3. Register the ABR GUID; test the ABN look-up live; optionally enrich it with
-   the entity-type follow-up (untested field names until the GUID lands).
-4. Week 9 — Bills (FIN-6).
-5. Income allocation (W10), hardening (W11), the amount check in the edit dialog.
-6. Re-wipe the `dev` branch before any real use.
+1. Week 9 — Bills (FIN-6), plus the FIN-13 slice: add merchant input to
+   quick-add and the edit dialog (still missing).
+2. Register the ABR GUID once the suspension lifts; test the ABN look-up live;
+   optionally enrich it with the entity-type follow-up (untested field names).
+3. Income allocation (W10), hardening (W11), the amount check in the edit dialog.
+4. Re-wipe the `dev` branch before any real use.
+
+**Two FIN-6 decisions still to put to Anthony** (presented 17 Dec, not yet
+answered):
+
+- **Mark paid → `nextDueOn`.** Auto-advance by frequency (recommended) vs.
+  manual. Recommended: advance anchored on the current due date (weekly +7d,
+  fortnightly +14d, monthly/quarterly/yearly by clamped calendar months), so a
+  monthly bill stays on its day.
+- **Reminder surface.** Overdue-count badge on the Bills nav item plus the two
+  dashboard lists (recommended) vs. lists only vs. a toast/banner on open.
 
 ---
 
@@ -78,17 +87,14 @@ Unchanged from `AGENTS.md`.
 | Merchant system (rule table, chain, Jev, gate, review) | ✅ built, committed, eyeballed on `dev` |
 | Jev 1.14 via OpenCode Go | ✅ live and verified (key in `.env.local`) |
 | ABN look-up | ✅ code written — ⏳ inert until `ABR_GUID` (deferred: ABR site down) |
-| Migration `20261215102536_add_merchant_rule` | ⏳ applied to `dev` only, not `production` |
-| Deployment | ⏳ Week 8 not yet pushed/deployed |
+| Migration `20261215102536_add_merchant_rule` | ✅ applied to `dev` and `production` (17 Dec) |
+| Deployment | ✅ Week 8 deployed to production (17 Dec) |
 | Bills | ⏳ Week 9 |
 
 ## 3. Next actions, in order
 
-1. **Push** the two local commits (set `SSH_AUTH_SOCK` — see §4).
-2. **Deploy Week 8** to production once Anthony says go (migration + Vercel
-   `OPENCODE_API_KEY` + push).
-3. **Register the ABR GUID**, drop it in `.env.local`, test the ABN look-up live.
-4. **Bills (Week 9).**
+1. **Bills (Week 9)** — build it (and the FIN-13 merchant-input slice).
+2. **Register the ABR GUID** once the suspension lifts; test the ABN look-up.
 
 ## 4. The machine, as it actually is
 
@@ -96,9 +102,13 @@ Unchanged from `AGENTS.md`.
   2026, uncategorised, 36 transfer legs), 48-category tree, the new (empty)
   `MerchantRule` table, and ~230 `AiUsage` rows written by the two eyeball runs
   (harmless; re-wipe with the rest of `dev` before real use).
-- **`OPENCODE_API_KEY`** (OpenCode Go) is in `.env.local` — needed for Jev.
-  Production will need the same key in a Vercel env var.
-- **`ABR_GUID`** is *not* set — the ABN look-up is a no-op until registered.
+- **`OPENCODE_API_KEY`** (OpenCode Go) is in `.env.local` — and now also in
+  Vercel (Production-only, D22) — needed for Jev.
+- **`.env.local` now holds `DATABASE_URL_PROD`** — the `production` branch's
+  direct (unpooled) connection string, used for `prisma migrate deploy` against
+  production.
+- **`ABR_GUID`** is *not* set — registration is temporarily suspended ("check
+  back in a few days", 17 Dec); the look-up is a no-op until the GUID is in.
 - **SSH / git push gotcha:** the agent socket is `/tmp/ssh-agent.sock`, but a
   fresh `wsl -e bash -lc '…'` shell does **not** inherit `SSH_AUTH_SOCK`, so a
   bare `git push` hangs on the passphrase prompt. Run
